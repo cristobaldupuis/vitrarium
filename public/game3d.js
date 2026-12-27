@@ -129,8 +129,8 @@ const CAMPAIGN_LEVELS = [
     vesselId: 'globe',
     worldScale: 32,
     lighting: 'day',
-    glassMaxHp: 1000,
-    breachBiomass: 950,
+    glassMaxHp: 2400,
+    breachBiomass: 1600,
     rewardEP: 170,
     difficulty: 1.0,
     layers: [
@@ -158,8 +158,8 @@ const CAMPAIGN_LEVELS = [
     vesselId: 'flask',
     worldScale: 36,
     lighting: 'grow',
-    glassMaxHp: 1350,
-    breachBiomass: 1200,
+    glassMaxHp: 3100,
+    breachBiomass: 2100,
     rewardEP: 220,
     difficulty: 1.18,
     layers: [
@@ -186,8 +186,8 @@ const CAMPAIGN_LEVELS = [
     vesselId: 'apothecary',
     worldScale: 39,
     lighting: 'day',
-    glassMaxHp: 1700,
-    breachBiomass: 1450,
+    glassMaxHp: 3900,
+    breachBiomass: 2600,
     rewardEP: 280,
     difficulty: 1.32,
     layers: [
@@ -213,8 +213,8 @@ const CAMPAIGN_LEVELS = [
     vesselId: 'cloche',
     worldScale: 42,
     lighting: 'sunset',
-    glassMaxHp: 2150,
-    breachBiomass: 1750,
+    glassMaxHp: 4800,
+    breachBiomass: 3200,
     rewardEP: 340,
     difficulty: 1.48,
     layers: [
@@ -238,8 +238,8 @@ const CAMPAIGN_LEVELS = [
     vesselId: 'wardian',
     worldScale: 45,
     lighting: 'night',
-    glassMaxHp: 2700,
-    breachBiomass: 2100,
+    glassMaxHp: 6000,
+    breachBiomass: 3900,
     rewardEP: 450,
     difficulty: 1.65,
     layers: [
@@ -799,21 +799,22 @@ function updatePlayerScaleAndEpoch(skipRebuild = false) {
   const prog = Math.min(1.0, p.biomass / p.breachThreshold);
 
   let newStage = 1;
-  if (prog >= 0.78) newStage = 4;
-  else if (prog >= 0.42) newStage = 3;
-  else if (prog >= 0.15) newStage = 2;
+  if (prog >= 0.84) newStage = 4;
+  else if (prog >= 0.48) newStage = 3;
+  else if (prog >= 0.18) newStage = 2;
 
   if (newStage > p.stage) {
     p.stage = newStage;
     p.mutationPoints++;
     p.maxHp = 100 + (newStage - 1) * 35;
-    p.hp = Math.min(p.maxHp, p.hp + 40);
+    p.hp = Math.min(p.maxHp, p.hp + 45);
+    p.invulnTimer = Math.max(p.invulnTimer, 2.8);
     sfx.playEvolve();
 
     const msgs = [
       '', '',
       '🧬 EPOCH II: Micro-Fauna! Former stalkers are shrinking — tap 🧬 to morph!',
-      '🧬 EPOCH III: Macro-Predator! Devour giant plants & start fracturing the glass!',
+      '🧬 EPOCH III: Macro-Predator! Stress-fracture glass & uproot giant flora!',
       '💥 EPOCH IV: APEX TITAN! Shatter the glass wall or crown lid to ESCAPE!'
     ];
     showToast(msgs[newStage], 'purple');
@@ -1209,11 +1210,11 @@ function spawnDecorItem(id, x = null, z = null, scale = 18.0) {
   mesh.rotation.y = Math.random() * Math.PI * 2;
   decorGroup.add(mesh);
   const isCrystal = (id === 'amethyst' || id === 'quartz' || id === 'bio_shroom');
-  state.decorObjects.push({ id, x: px, z: pz, scale, mesh, isCrystal });
+  state.decorObjects.push({ id, x: px, z: pz, scale, mesh, isCrystal, hp: 3 });
 }
 
 /* ----------------------------------------------------------------------------
-   9. STRATIFIED ECOSYSTEM SPAWNING (TOUGHER PREDATORS + HEIGHT RISK)
+   9. STRATIFIED ECOSYSTEM SPAWNING (FAIR START + HEIGHT RISK + SCALING)
 ---------------------------------------------------------------------------- */
 function spawnOrRecyclePlanktonMote(index, nearPlayer = false) {
   const p = state.player;
@@ -1247,7 +1248,8 @@ function spawnOrRecyclePlanktonMote(index, nearPlayer = false) {
   const floorY = getTopSurfaceYAtXZ(x, z);
   const y = floorY + 0.05 + Math.random() * Math.min(2.4, 0.35 + p.visualScale * 1.8);
   const moteScale = Math.max(0.01, p.visualScale * 0.36 * (0.12 + Math.random() * 0.12));
-  const bioValue = 0.42 + (p.stage - 1) * 0.3;
+  // Deliberate steady grazing pace so plankton doesn't turbo-level you in seconds
+  const bioValue = 0.15 + (p.stage - 1) * 0.09;
 
   planktonInstancedMesh.setColorAt(index, new THREE.Color(dnaType === 'red' ? 0xfb7185 : (dnaType === 'purple' ? 0xd8b4fe : (index % 2 === 0 ? 0x5eead4 : 0xa3e635))));
   state.planktonCloud[index] = {
@@ -1278,7 +1280,7 @@ function spawnNutrientNode(dnaType = null, forceNear = false, highAltitudeBonus 
     : floorY + 0.08 + Math.random() * Math.min(2.8, 0.45 + p.visualScale * 2.0);
 
   const nodeScale = Math.max(0.03, p.visualScale * (highAltitudeBonus ? 0.36 : 0.24));
-  const bioValue = (highAltitudeBonus ? 4.8 : 1.7) + (p.stage - 1) * (highAltitudeBonus ? 2.2 : 0.9);
+  const bioValue = (highAltitudeBonus ? 2.5 : 0.78) + (p.stage - 1) * (highAltitudeBonus ? 0.95 : 0.35);
   const hex = type === 'red' ? 0xf43f5e : (type === 'teal' ? 0x2dd4bf : 0xc084fc);
 
   const mesh = new THREE.Mesh(
@@ -1296,19 +1298,15 @@ function spawnAICreature(role = null, forceNear = false) {
   const def = getActiveVesselWorldMetrics();
   const maxR = def.getRadiusAtY(0) * 0.84;
 
-  // Roles:
-  // micro_prey (0.3-0.55x), prey (0.58-0.82x), rival (0.95-1.22x),
-  // stalker (1.35-1.95x — active bottom/mid hunter!), canopy_predator (2.8-5.8x — fierce upper-altitude hunter!),
-  // crown_apex (5.5-7.5x — patrols high near the glass lid!)
   const rRoll = Math.random();
-  const chosenRole = role || (rRoll < 0.32 ? 'micro_prey' : (rRoll < 0.56 ? 'prey' : (rRoll < 0.72 ? 'rival' : (rRoll < 0.86 ? 'stalker' : 'canopy_predator'))));
+  const chosenRole = role || (rRoll < 0.34 ? 'micro_prey' : (rRoll < 0.58 ? 'prey' : (rRoll < 0.74 ? 'rival' : (rRoll < 0.86 ? 'stalker' : 'canopy_predator'))));
   const multMap = {
     micro_prey: 0.30 + Math.random() * 0.24,
     prey: 0.58 + Math.random() * 0.24,
-    rival: 0.95 + Math.random() * 0.26,
-    stalker: 1.38 + Math.random() * 0.55,
+    rival: 0.95 + Math.random() * 0.24,
+    stalker: 1.35 + Math.random() * 0.52,
     canopy_predator: 2.8 + Math.random() * 2.8,
-    crown_apex: 5.2 + Math.random() * 2.0,
+    crown_apex: 5.0 + Math.random() * 2.0,
   };
   const mult = multMap[chosenRole] || 1.0;
   const cScale = Math.max(0.055, p.visualScale * mult);
@@ -1331,7 +1329,6 @@ function spawnAICreature(role = null, forceNear = false) {
   core.scale.set(0.92, 0.76, 1.48);
   group.add(core);
 
-  // Add menacing wings/mandibles to Stalkers & Canopy Predators
   if (chosenRole === 'canopy_predator' || chosenRole === 'crown_apex') {
     const wMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
     [-1, 1].forEach(side => {
@@ -1352,7 +1349,6 @@ function spawnAICreature(role = null, forceNear = false) {
     });
   }
 
-  // Risk Halo Ring
   const rGeo = new THREE.RingGeometry(0.46, 0.62, 20);
   rGeo.rotateX(-Math.PI / 2);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.82 });
@@ -1360,9 +1356,10 @@ function spawnAICreature(role = null, forceNear = false) {
   ring.position.y = -0.24;
   group.add(ring);
 
-  // Safe spawn clearance for predators so you don't get spawn-camped
-  const minDist = isPred ? Math.max(3.8, p.visualScale * 11) : Math.max(1.2, p.visualScale * 3.0);
-  const maxDist = forceNear ? Math.max(minDist + 4, p.visualScale * 22) : Math.max(minDist + 10, p.visualScale * 48);
+  // Generous spawn clearance for predators (especially in Epoch I) so you are never spawn-camped
+  const predClearance = p.stage === 1 ? Math.max(9.5, p.visualScale * 30) : Math.max(5.5, p.visualScale * 15);
+  const minDist = isPred ? predClearance : Math.max(1.4, p.visualScale * 3.2);
+  const maxDist = forceNear ? Math.max(minDist + 5, p.visualScale * 24) : Math.max(minDist + 14, p.visualScale * 50);
   const dist = minDist + Math.random() * (maxDist - minDist);
   const a = Math.random() * Math.PI * 2;
   let x = p.pos.x + Math.cos(a) * dist;
@@ -1373,13 +1370,13 @@ function spawnAICreature(role = null, forceNear = false) {
   const floorY = getTopSurfaceYAtXZ(x, z);
   let y;
   if (chosenRole === 'crown_apex') {
-    y = Math.min(def.topY - cScale * 2.2, floorY + Math.max(8, p.visualScale * 26) + Math.random() * (p.visualScale * 14));
+    y = Math.min(def.topY - cScale * 2.2, floorY + Math.max(10, p.visualScale * 28) + Math.random() * (p.visualScale * 14));
   } else if (chosenRole === 'canopy_predator') {
-    const highMin = Math.max(3.0, p.visualScale * 12);
-    const highMax = Math.max(11.0, p.visualScale * 36);
+    const highMin = Math.max(4.5, p.visualScale * 14);
+    const highMax = Math.max(13.0, p.visualScale * 38);
     y = Math.min(def.topY - cScale * 2, floorY + highMin + Math.random() * (highMax - highMin));
   } else if (chosenRole === 'stalker') {
-    y = floorY + cScale * 0.7 + Math.random() * Math.max(2.6, p.visualScale * 6.5);
+    y = floorY + cScale * 0.7 + Math.random() * Math.max(2.8, p.visualScale * 6.5);
   } else {
     y = floorY + cScale * 0.5 + Math.random() * Math.min(2.0, 0.35 + p.visualScale * 1.6);
   }
@@ -1392,8 +1389,9 @@ function spawnAICreature(role = null, forceNear = false) {
     mesh: group, ringMat, role: chosenRole, dnaType, scale: cScale, hp, maxHp: hp,
     vel: new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2),
     changeDirTimer: Math.random() * 2.5,
-    lungeCooldown: 1.5 + Math.random() * 2.5,
+    lungeCooldown: 2.0 + Math.random() * 2.5,
     stunTimer: 0,
+    alertTimer: 0,
   });
 }
 
@@ -1407,13 +1405,19 @@ function populateEcosystemForCurrentScale() {
   for (let i = 0; i < PLANKTON_COUNT; i++) spawnOrRecyclePlanktonMote(i, i < PLANKTON_COUNT * 0.62);
   if (planktonInstancedMesh.instanceColor) planktonInstancedMesh.instanceColor.needsUpdate = true;
 
-  for (let i = 0; i < 80; i++) spawnNutrientNode(null, i < 36, i >= 62); // 18 rich high-altitude temptation nodes!
+  for (let i = 0; i < 68; i++) spawnNutrientNode(null, i < 30, i >= 50);
+
+  const stage = state.player.stage;
+  // Scale predator density progressively: Epoch I is survivable while Epoch II-IV ramp up!
+  const stalkerCount = stage === 1 ? 3 : (stage === 2 ? 5 : (stage === 3 ? 7 : 8));
+  const rivalCount = stage === 1 ? 6 : 9;
+  const canopyCount = stage === 1 ? 10 : 14;
 
   for (let i = 0; i < 28; i++) spawnAICreature('micro_prey', i < 16);
   for (let i = 0; i < 18; i++) spawnAICreature('prey', i < 10);
-  for (let i = 0; i < 9; i++) spawnAICreature('rival', false);
-  for (let i = 0; i < 8; i++) spawnAICreature('stalker', i < 4);
-  for (let i = 0; i < 14; i++) spawnAICreature('canopy_predator', i < 8);
+  for (let i = 0; i < rivalCount; i++) spawnAICreature('rival', false);
+  for (let i = 0; i < stalkerCount; i++) spawnAICreature('stalker', false);
+  for (let i = 0; i < canopyCount; i++) spawnAICreature('canopy_predator', false);
   for (let i = 0; i < 2; i++) spawnAICreature('crown_apex', false);
 }
 
@@ -1423,27 +1427,27 @@ function populateEcosystemForCurrentScale() {
 function computeGlassSiegeMetrics() {
   const p = state.player;
   const domDna = Math.max(p.dna.red, p.dna.teal, p.dna.purple);
-  const strBonus = 1 + (domDna - 1) * 0.07;
+  const strBonus = 1 + Math.min(18, domDna - 1) * 0.04;
 
   if (p.stage === 1) return { newtons: 0, dmg: 0, status: '🔒 Impenetrable at μm', color: '#fda4af', canCrack: false };
-  if (p.stage === 2) return { newtons: 0.04, dmg: 0.15, status: '⚠ Micro-scratch only', color: '#fcd34d', canCrack: false };
+  if (p.stage === 2) return { newtons: 0.04, dmg: 0, status: '🔒 Too light for glass', color: '#fcd34d', canCrack: false };
   if (p.stage === 3) {
-    const sf = Math.max(1.0, p.visualScale / 2.4);
-    return { newtons: 20 * sf * strBonus, dmg: Math.round(24 * sf * strBonus), status: '🔨 Can Fracture Glass', color: '#7dd3fc', canCrack: true };
+    const sf = Math.min(1.6, Math.max(1.0, p.visualScale / 2.6));
+    return { newtons: 18 * sf * strBonus, dmg: Math.round(22 * sf * strBonus), status: '🔨 Stress-Fracture (65% min)', color: '#7dd3fc', canCrack: true };
   }
-  const sf = Math.max(1.0, p.visualScale / 8.0);
-  return { newtons: 195 * sf * strBonus, dmg: Math.round(150 * sf * strBonus), status: '💥 TITAN SIEGE READY!', color: '#6ee7b7', canCrack: true };
+  const sf = Math.min(1.5, Math.max(1.0, p.visualScale / 10.0));
+  return { newtons: 180 * sf * strBonus, dmg: Math.round(85 * sf * strBonus), status: '💥 TITAN SIEGE READY!', color: '#6ee7b7', canCrack: true };
 }
 
 function triggerPrimaryAttack() {
   const p = state.player;
   if (state.mode !== 'play' || p.attackCooldown > 0 || state.isShattered) return;
-  p.attackCooldown = 0.36;
+  p.attackCooldown = 0.38;
   p.attackAnimTimer = 0.3;
 
   const reach = p.visualScale * (3.2 + (p.weapon === 'tentacles' ? 1.6 : 0.45));
   const dnaTier = p.dna[p.weapon === 'jaws' ? 'red' : (p.weapon === 'tentacles' ? 'teal' : 'purple')] || 1;
-  const dmg = (28 + p.stage * 24 + dnaTier * 6) * Math.max(1, p.visualScale * 0.45);
+  const dmg = (28 + p.stage * 24 + dnaTier * 5) * Math.max(1, p.visualScale * 0.45);
 
   if (p.weapon === 'jaws') sfx.playBite();
   else if (p.weapon === 'tentacles') sfx.playTentacle();
@@ -1451,34 +1455,39 @@ function triggerPrimaryAttack() {
 
   spawnPulseRing(p.pos, reach, getDominantDnaColor().primary);
 
-  // Gulp plankton in strike cone
   for (let i = 0; i < state.planktonCloud.length; i++) {
     const m = state.planktonCloud[i];
     if (m && Math.hypot(m.x - p.pos.x, m.y - p.pos.y, m.z - p.pos.z) <= reach * 1.1) consumePlanktonMote(i);
   }
 
-  // Strike nearby AI creatures (essential for defeating Rivals & weakening Stalkers!)
   for (let i = state.creatures.length - 1; i >= 0; i--) {
     const c = state.creatures[i];
     if (c.mesh.position.distanceTo(p.pos) <= reach + c.scale * 0.55) {
       if (p.weapon === 'tentacles' && c.scale <= p.visualScale * 1.3) c.mesh.position.lerp(p.pos, 0.55);
       if (p.weapon === 'psionic') c.stunTimer = Math.max(c.stunTimer, 0.65);
+      c.alertTimer = 4.0;
       c.hp -= dmg;
       spawnParticleBurst(c.mesh.position, 0xf43f5e, 6, p.visualScale);
       if (c.hp <= 0) consumeCreature(i);
     }
   }
 
-  // Devour Giant Plants & Crystals at Epoch III+
+  // Devour Giant Plants & Crystals at Epoch III+ (requires 3 bites to uproot!)
   if (p.stage >= 3) {
     for (let i = state.decorObjects.length - 1; i >= 0; i--) {
       const d = state.decorObjects[i];
       if (d.mesh.position.distanceTo(p.pos) <= reach + d.scale * 0.45) {
-        spawnParticleBurst(d.mesh.position, d.isCrystal ? 0xc084fc : 0x34d399, 14, p.visualScale * 1.3);
-        gainBiomassAndDna(Math.round(p.breachThreshold * 0.08), d.isCrystal ? 'purple' : 'teal', d.mesh.position, false);
-        decorGroup.remove(d.mesh);
-        state.decorObjects.splice(i, 1);
-        showToast(`Devoured giant ${d.id}!`, 'prey');
+        d.hp = (d.hp || 3) - 1;
+        spawnParticleBurst(d.mesh.position, d.isCrystal ? 0xc084fc : 0x34d399, 10, p.visualScale * 1.1);
+        if (d.hp <= 0) {
+          gainBiomassAndDna(Math.round(p.breachThreshold * 0.03), d.isCrystal ? 'purple' : 'teal', d.mesh.position, false);
+          decorGroup.remove(d.mesh);
+          state.decorObjects.splice(i, 1);
+          showToast(`Uprooted giant ${d.id}!`, 'prey');
+        } else {
+          d.mesh.scale.multiplyScalar(0.86);
+          spawnFloatingText(`CRUNCH (${d.hp} left)`, d.mesh.position, '#a7f3d0');
+        }
         break;
       }
     }
@@ -1488,9 +1497,9 @@ function triggerPrimaryAttack() {
   const def = getActiveVesselWorldMetrics();
   const wallR = def.getRadiusAtY(p.pos.y);
   const radDist = Math.hypot(p.pos.x, p.pos.z);
-  const nearWall = radDist >= wallR - reach * 1.3;
-  const nearLid = p.pos.y >= def.topY - reach * 1.3;
-  if (nearWall || nearLid || (p.weapon === 'psionic' && p.stage >= 3 && radDist >= wallR * 0.74)) {
+  const nearWall = radDist >= wallR - reach * 1.25;
+  const nearLid = p.pos.y >= def.topY - reach * 1.25;
+  if (nearWall || nearLid || (p.weapon === 'psionic' && p.stage >= 4 && radDist >= wallR * 0.82)) {
     const hitPos = nearLid
       ? new THREE.Vector3(p.pos.x * 0.5, def.topY, p.pos.z * 0.5)
       : new THREE.Vector3((p.pos.x / (radDist || 1)) * wallR, p.pos.y, (p.pos.z / (radDist || 1)) * wallR);
@@ -1502,7 +1511,7 @@ function triggerSpecialSkill() {
   const p = state.player;
   if (state.mode !== 'play' || p.specialCooldown > 0 || p.energy < 24 || state.isShattered) return;
   p.energy = Math.max(0, p.energy - 24);
-  p.specialCooldown = 1.6;
+  p.specialCooldown = 1.65;
 
   const fwd = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)).normalize();
   const impulse = Math.max(6.0, p.visualScale * 15);
@@ -1543,9 +1552,9 @@ function triggerSpecialSkill() {
     });
     const def = getActiveVesselWorldMetrics();
     const r = def.getRadiusAtY(p.pos.y);
-    if (Math.hypot(p.pos.x, p.pos.z) >= r * 0.68 || p.stage >= 3) {
+    if (Math.hypot(p.pos.x, p.pos.z) >= r * 0.78 && p.stage >= 3) {
       const ang = Math.atan2(p.pos.z, p.pos.x);
-      attemptGlassSiegeStrike(1.4, new THREE.Vector3(Math.cos(ang) * r, p.pos.y, Math.sin(ang) * r));
+      attemptGlassSiegeStrike(1.25, new THREE.Vector3(Math.cos(ang) * r, p.pos.y, Math.sin(ang) * r));
     }
   }
 }
@@ -1565,12 +1574,41 @@ function attemptGlassSiegeStrike(mult, impactPos) {
     return;
   }
 
-  const finalDmg = Math.max(8, Math.round(siege.dmg * mult));
-  state.glassHp = Math.max(0, state.glassHp - finalDmg);
-  state.screenShake = Math.min(1.4, 0.28 + (p.stage - 2) * 0.38);
+  // Enforce deliberate 1.05s structural cooldown so glass can't be spam-melted in 2 seconds
+  if (nowSec - (p.lastSiegeHitTime || 0) < 1.05) return;
+  p.lastSiegeHitTime = nowSec;
+
+  // Epoch III can only stress-fracture the glass down to 65% HP; Epoch IV Apex Titan is required to shatter!
+  const minAllowedHp = p.stage < 4 ? Math.ceil(state.glassMaxHp * 0.65) : 0;
+  if (p.stage < 4 && state.glassHp <= minAllowedHp) {
+    if (nowSec - p.lastGlassWarnTime > 2.2) {
+      p.lastGlassWarnTime = nowSec;
+      sfx.playGlassCrack();
+      spawnFloatingText('STRESSED TO 65% · NEED EPOCH IV TITAN TO SHATTER!', impactPos, '#fde68a');
+      showToast('Glass is fractured to 65%! Grow to Epoch IV (Apex Titan) to break all the way through!', 'gold');
+    }
+    return;
+  }
+
+  const finalDmg = Math.max(10, Math.round(siege.dmg * mult));
+  state.glassHp = Math.max(minAllowedHp, state.glassHp - finalDmg);
+  state.screenShake = Math.min(1.4, 0.3 + (p.stage - 2) * 0.38);
   sfx.playGlassCrack();
-  spawn3DGlassCrack(impactPos, p.stage >= 4 ? 8 : 3);
-  spawnFloatingText(`-${finalDmg} GLASS!`, impactPos, p.stage >= 4 ? '#34d399' : '#38bdf8');
+  spawn3DGlassCrack(impactPos, p.stage >= 4 ? 7 : 3);
+  spawnFloatingText(`-${finalDmg} GLASS (${Math.round((state.glassHp / state.glassMaxHp) * 100)}%)`, impactPos, p.stage >= 4 ? '#34d399' : '#38bdf8');
+
+  // Glass resonance alerts nearby Apex & Canopy Guardians to defend the vessel!
+  let alerted = 0;
+  for (const c of state.creatures) {
+    if (c.role === 'crown_apex' || c.role === 'canopy_predator') {
+      c.alertTimer = 7.0;
+      alerted++;
+    }
+  }
+  if (p.stage >= 4 && alerted > 0 && Math.random() < 0.35) {
+    showToast('⚠ Glass resonance alerted Crown Guardians — they are converging!', 'danger');
+  }
+
   updateHUD();
   if (state.glassHp <= 0) triggerContainmentShatter();
 }
@@ -1686,8 +1724,8 @@ function consumeCreature(idx) {
   const c = state.creatures[idx];
   if (!c) return;
   const pos = c.mesh.position.clone();
-  const bonusMap = { micro_prey: 0.005, prey: 0.011, rival: 0.022, stalker: 0.036, canopy_predator: 0.055, crown_apex: 0.09 };
-  const bioGain = Math.max(4, Number((state.player.breachThreshold * (bonusMap[c.role] || 0.012)).toFixed(1)));
+  const bonusMap = { micro_prey: 0.0022, prey: 0.0052, rival: 0.011, stalker: 0.02, canopy_predator: 0.036, crown_apex: 0.062 };
+  const bioGain = Math.max(1.8, Number((state.player.breachThreshold * (bonusMap[c.role] || 0.006)).toFixed(1)));
   const roleRespawn = c.role;
   creatureGroup.remove(c.mesh);
   state.creatures.splice(idx, 1);
@@ -1700,22 +1738,21 @@ function consumeCreature(idx) {
   spawnParticleBurst(pos, 0xf43f5e, 9, state.player.visualScale);
   gainBiomassAndDna(bioGain, c.dnaType, pos, false);
 
-  setTimeout(() => { if (state.mode === 'play' && !state.isShattered) spawnAICreature(roleRespawn, true); }, 1100);
+  setTimeout(() => { if (state.mode === 'play' && !state.isShattered) spawnAICreature(roleRespawn, false); }, 1400);
 }
 
 function gainBiomassAndDna(amount, dnaType, worldPos, isPlankton) {
   const p = state.player;
   p.frenzyCount = Math.min(25, p.frenzyCount + 1);
-  p.frenzyTimer = 2.6;
-  const mult = p.frenzyCount >= 16 ? 1.8 : (p.frenzyCount >= 8 ? 1.35 : 1.0);
+  p.frenzyTimer = 2.4;
+  const mult = p.frenzyCount >= 20 ? 1.35 : (p.frenzyCount >= 10 ? 1.15 : 1.0);
   const boosted = Number((amount * mult).toFixed(2));
   p.biomass += boosted;
-  if (!isPlankton || p.frenzyCount % 5 === 0) p.dna[dnaType] = (p.dna[dnaType] || 1) + 1;
-  // Restrained healing so predators remain genuinely lethal!
+  if (!isPlankton || p.frenzyCount % 7 === 0) p.dna[dnaType] = (p.dna[dnaType] || 1) + 1;
   p.hp = Math.min(p.maxHp, p.hp + (isPlankton ? 0.35 : 5.5));
   p.energy = Math.min(100, p.energy + (isPlankton ? 2.2 : 9));
 
-  if (worldPos && (!isPlankton || p.frenzyCount % 5 === 1)) {
+  if (worldPos && (!isPlankton || p.frenzyCount % 6 === 1)) {
     const col = dnaType === 'red' ? '#fb7185' : (dnaType === 'teal' ? '#2dd4bf' : '#c084fc');
     spawnFloatingText(`+${boosted < 1 ? boosted.toFixed(1) : Math.round(boosted)} Mass`, worldPos, col);
   }
@@ -1951,7 +1988,7 @@ function loadLevel(lvlNum, customObj = null) {
   state.waterPct = lvl.waterPct !== undefined ? lvl.waterPct : 50;
   state.hasTide = !!lvl.hasTide;
   state.hasHeat = !!lvl.hasHeat;
-  state.glassMaxHp = lvl.glassMaxHp || 1100;
+  state.glassMaxHp = lvl.glassMaxHp || 2600;
   state.glassHp = state.glassMaxHp;
   state.isShattered = false;
   state.runTime = 0;
@@ -1962,7 +1999,7 @@ function loadLevel(lvlNum, customObj = null) {
   state.stats = { eaten: 0, predatorsEaten: 0, maxAltPct: 0 };
 
   const p = state.player;
-  p.breachThreshold = lvl.breachBiomass || 1000;
+  p.breachThreshold = lvl.breachBiomass || 1700;
   p.biomass = 12;
   p.stage = 1;
   p.visualScale = 0.14;
@@ -1971,7 +2008,9 @@ function loadLevel(lvlNum, customObj = null) {
   p.energy = 100;
   p.dna = { red: 1, teal: 1, purple: 1 };
   p.mutationPoints = 1;
-  p.invulnTimer = 2.2;
+  p.invulnTimer = 4.0;
+  p.lastSiegeHitTime = 0;
+  p.lastGlassWarnTime = 0;
   p.frenzyCount = 0;
   p.frenzyTimer = 0;
 
@@ -2464,12 +2503,14 @@ function updatePlayLoop(dt, now) {
     if (Math.random() < 0.03) spawnFloatingText('🔥 SCORCHING HEAT! DIVE OR EVOLVE LEGS!', p.pos, '#fb923c');
   }
 
-  // Vessel Wall & Lid Containment + Kinetic Ramming
+  // Vessel Wall & Lid Containment + Kinetic Ramming (requires active Surge/Sprint to crack glass)
   if (!state.isShattered) {
     const maxTopY = def.topY - p.visualScale * 0.6;
     if (p.pos.y > maxTopY) {
       p.pos.y = maxTopY;
-      if (Math.abs(p.vel.y) > baseStride * 0.45) attemptGlassSiegeStrike(1.0, new THREE.Vector3(p.pos.x, def.topY, p.pos.z));
+      if (sprinting && Math.abs(p.vel.y) > baseStride * 0.55) {
+        attemptGlassSiegeStrike(0.95, new THREE.Vector3(p.pos.x, def.topY, p.pos.z));
+      }
       p.vel.y = -Math.abs(p.vel.y) * 0.4;
     }
     const maxR = Math.max(2.0, def.getRadiusAtY(p.pos.y) - p.visualScale * 0.65);
@@ -2479,9 +2520,11 @@ function updatePlayLoop(dt, now) {
       const imp = Math.hypot(p.vel.x, p.vel.z);
       p.pos.x = nx * maxR; p.pos.z = nz * maxR;
       if (imp > baseStride * 0.5) {
-        attemptGlassSiegeStrike(sprinting ? 1.35 : 0.85, new THREE.Vector3(nx * (maxR + 1), p.pos.y, nz * (maxR + 1)));
-        p.vel.x = -nx * baseStride * (p.stage <= 2 ? 0.45 : 0.78);
-        p.vel.z = -nz * baseStride * (p.stage <= 2 ? 0.45 : 0.78);
+        if (sprinting) {
+          attemptGlassSiegeStrike(0.95, new THREE.Vector3(nx * (maxR + 1), p.pos.y, nz * (maxR + 1)));
+        }
+        p.vel.x = -nx * baseStride * (p.stage <= 2 ? 0.42 : 0.72);
+        p.vel.z = -nz * baseStride * (p.stage <= 2 ? 0.42 : 0.72);
       }
     }
   }
@@ -2554,15 +2597,23 @@ function updatePlayLoop(dt, now) {
     }
   }
 
-  // 5. TOUGHER HEIGHT-STRATIFIED AI PREDATORS (With Real Lunges & Real Death!)
+  // 5. HEIGHT-STRATIFIED AI PREDATORS (Fair Epoch I Start, Escalating Canopy & Glass Guardians)
   for (let i = state.creatures.length - 1; i >= 0; i--) {
     const c = state.creatures[i];
     if (c.stunTimer > 0) c.stunTimer = Math.max(0, c.stunTimer - dt);
     if (c.lungeCooldown > 0) c.lungeCooldown = Math.max(0, c.lungeCooldown - dt);
+    if (c.alertTimer > 0) c.alertTimer = Math.max(0, c.alertTimer - dt);
     c.changeDirTimer -= dt;
 
-    const isPred = c.role === 'stalker' || c.role === 'canopy_predator' || c.role === 'crown_apex';
-    const aiSpeed = ((c.role === 'micro_prey' ? 0.8 : (isPred ? 2.15 : 1.25)) + Math.pow(c.scale, 0.75) * 4.8) * state.difficulty;
+    const isCanopyGuardian = c.role === 'canopy_predator' || c.role === 'crown_apex';
+    const isPred = c.role === 'stalker' || isCanopyGuardian;
+    const baseRoleSpeed = c.role === 'micro_prey'
+      ? 0.8
+      : (c.role === 'stalker'
+        ? (p.stage === 1 ? 1.25 : (p.stage === 2 ? 1.75 : 2.15))
+        : (isCanopyGuardian ? 2.15 : 1.2));
+    const scaleSpeedFactor = (p.stage === 1 && c.role === 'stalker') ? 3.2 : 4.8;
+    const aiSpeed = (baseRoleSpeed + Math.pow(c.scale, 0.75) * scaleSpeedFactor) * state.difficulty;
 
     if (c.changeDirTimer <= 0) {
       c.changeDirTimer = 1.2 + Math.random() * 2.0;
@@ -2577,11 +2628,11 @@ function updatePlayLoop(dt, now) {
     // Recycle far creatures around player's horizontal zone
     if (Math.hypot(p.pos.x - c.mesh.position.x, p.pos.z - c.mesh.position.z) > maxBubble * 1.75) {
       const a = Math.random() * Math.PI * 2;
-      const r = p.visualScale * (isPred ? (12 + Math.random() * 14) : (6 + Math.random() * 16));
+      const r = p.visualScale * (isPred ? (p.stage === 1 ? (24 + Math.random() * 14) : (12 + Math.random() * 14)) : (6 + Math.random() * 16));
       c.mesh.position.x = p.pos.x + Math.cos(a) * r;
       c.mesh.position.z = p.pos.z + Math.sin(a) * r;
       const lf = getTopSurfaceYAtXZ(c.mesh.position.x, c.mesh.position.z);
-      if (c.role === 'canopy_predator' || c.role === 'crown_apex') {
+      if (isCanopyGuardian) {
         c.mesh.position.y = lf + Math.max(3.5, p.visualScale * 14) + Math.random() * (p.visualScale * 16);
       } else {
         c.mesh.position.y = lf + c.scale * 0.7;
@@ -2596,33 +2647,37 @@ function updatePlayLoop(dt, now) {
       else if (distP < p.visualScale * 6.5) c.vel.addScaledVector(toPlayer.normalize(), -dt * aiSpeed * 1.15);
     } else if (isDangerous) {
       c.ringMat.color.setHex(0xf43f5e);
-      const chaseRange = (c.role === 'canopy_predator' || c.role === 'crown_apex')
-        ? (inHighHazard ? c.scale * 16.0 : c.scale * 4.8)
-        : (c.role === 'stalker' ? c.scale * 9.5 : c.scale * 6.5);
+      let chaseRange = isCanopyGuardian
+        ? (inHighHazard ? c.scale * 16.0 : c.scale * 4.5)
+        : (c.role === 'stalker' ? (p.stage === 1 ? c.scale * 5.8 : c.scale * 9.2) : c.scale * 6.0);
+      if (c.alertTimer > 0) chaseRange = Math.max(chaseRange, c.scale * 22.0);
       if (distP < chaseRange) {
         const dir = toPlayer.normalize();
-        const aggroMult = (c.role === 'canopy_predator' || c.role === 'crown_apex') ? 2.15 : 1.55;
+        const aggroMult = isCanopyGuardian ? 2.1 : (p.stage === 1 ? 1.15 : 1.5);
         c.vel.addScaledVector(dir, dt * aiSpeed * aggroMult);
-        // Active Predator Lunge Burst!
-        if (c.lungeCooldown <= 0 && distP < chaseRange * 0.55) {
-          c.lungeCooldown = 3.2 + Math.random() * 2.0;
-          c.vel.addScaledVector(dir, aiSpeed * 0.95);
+        // Active Predator Lunge Burst unlocks at Epoch II+ so Epoch I microbes can dodge cleanly
+        if (p.stage >= 2 && c.lungeCooldown <= 0 && distP < chaseRange * 0.55) {
+          c.lungeCooldown = 3.4 + Math.random() * 2.0;
+          c.vel.addScaledVector(dir, aiSpeed * 0.92);
         }
       }
     } else {
-      // Equal Rival (Amber) — fights back if close!
+      // Equal Rival (Amber) — passive in Epoch I unless provoked; territorial in Epoch II+
       c.ringMat.color.setHex(0xf59e0b);
-      if (distP < c.scale * 5.0) c.vel.addScaledVector(toPlayer.normalize(), dt * aiSpeed * 0.9);
+      if ((p.stage >= 2 || c.alertTimer > 0) && distP < c.scale * 4.8) {
+        c.vel.addScaledVector(toPlayer.normalize(), dt * aiSpeed * 0.85);
+      }
     }
 
-    c.vel.clampLength(0.2, aiSpeed * 1.55);
+    const maxSpeedMult = (p.stage === 1 && c.role === 'stalker') ? 1.32 : 1.52;
+    c.vel.clampLength(0.2, aiSpeed * maxSpeedMult);
     c.mesh.position.addScaledVector(c.vel, dt);
     c.mesh.lookAt(c.mesh.position.clone().add(c.vel));
 
     const lFloor = getTopSurfaceYAtXZ(c.mesh.position.x, c.mesh.position.z);
-    if (c.role === 'canopy_predator' || c.role === 'crown_apex') {
+    if (isCanopyGuardian) {
       const minCY = lFloor + Math.max(2.8, p.visualScale * 11);
-      if (c.mesh.position.y < minCY && !inHighHazard) { c.mesh.position.y = minCY; c.vel.y = Math.abs(c.vel.y) + 0.5; }
+      if (c.mesh.position.y < minCY && !inHighHazard && c.alertTimer <= 0) { c.mesh.position.y = minCY; c.vel.y = Math.abs(c.vel.y) + 0.5; }
       else if (c.mesh.position.y < lFloor + c.scale * 0.6) c.mesh.position.y = lFloor + c.scale * 0.6;
     } else if (c.role === 'micro_prey' || c.role === 'prey') {
       const cfY = lFloor + c.scale * 0.4;
@@ -2647,11 +2702,13 @@ function updatePlayLoop(dt, now) {
       if (isEdible) {
         consumeCreature(i);
       } else if (p.invulnTimer <= 0) {
-        const baseHit = c.role === 'crown_apex' ? 42 : (c.role === 'canopy_predator' ? 32 : (c.role === 'stalker' ? 22 : 14));
+        const stalkerHit = p.stage === 1 ? 12 : (p.stage === 2 ? 18 : 22);
+        const rivalHit = p.stage === 1 ? 8 : 14;
+        const baseHit = c.role === 'crown_apex' ? 40 : (c.role === 'canopy_predator' ? 30 : (c.role === 'stalker' ? stalkerHit : rivalHit));
         const armorMult = p.locomotion === 'walker' ? 0.75 : 1.0;
         const dmg = Math.round(baseHit * state.difficulty * armorMult);
         p.hp = Math.max(0, p.hp - dmg);
-        p.invulnTimer = 0.8;
+        p.invulnTimer = 1.1;
         state.screenShake = 0.75;
         sfx.playHurt();
 
@@ -2828,7 +2885,7 @@ document.getElementById('pauseBtn').onclick = () => togglePause(true);
 document.getElementById('resumeBtn').onclick = () => togglePause(false);
 document.getElementById('openMorphFromPauseBtn').onclick = () => { document.getElementById('pauseOverlay').classList.add('hidden'); openEvolutionModal(); };
 document.getElementById('restartBtn').onclick = () => {
-  if (state.isCustomRun) loadLevel(99, { ...saveData.custom, level: 99, title: 'My 3D Terrarium', worldScale: 34, glassMaxHp: 1100, breachBiomass: 950, difficulty: 1.2 });
+  if (state.isCustomRun) loadLevel(99, { ...saveData.custom, level: 99, title: 'My 3D Terrarium', worldScale: 34, glassMaxHp: 2600, breachBiomass: 1700, difficulty: 1.2 });
   else loadLevel(state.campaignLevel);
 };
 document.getElementById('quitToHubBtn').onclick = returnToHub;
@@ -2838,7 +2895,7 @@ document.getElementById('builderBackBtn').onclick = returnToHub;
 document.getElementById('builderModeBtn').onclick = () => { state.builder.watchMode = !state.builder.watchMode; updateBuilderUI(); };
 document.getElementById('builderPlayBtn').onclick = () => {
   sfx.init();
-  loadLevel(99, { ...saveData.custom, level: 99, title: 'My 3D Terrarium', worldScale: 34, glassMaxHp: 1100, breachBiomass: 950, difficulty: 1.2 });
+  loadLevel(99, { ...saveData.custom, level: 99, title: 'My 3D Terrarium', worldScale: 34, glassMaxHp: 2600, breachBiomass: 1700, difficulty: 1.2 });
 };
 document.getElementById('waterSlider').oninput = (e) => {
   saveData.custom.waterPct = Number(e.target.value);
@@ -2870,7 +2927,7 @@ document.querySelectorAll('[data-btab]').forEach(b => b.onclick = () => {
 
 document.getElementById('resultBuilderBtn').onclick = openBuilder;
 document.getElementById('resultRetryBtn').onclick = () => {
-  if (state.isCustomRun) loadLevel(99, { ...saveData.custom, level: 99, title: 'My 3D Terrarium', worldScale: 34, glassMaxHp: 1100, breachBiomass: 950, difficulty: 1.2 });
+  if (state.isCustomRun) loadLevel(99, { ...saveData.custom, level: 99, title: 'My 3D Terrarium', worldScale: 34, glassMaxHp: 2600, breachBiomass: 1700, difficulty: 1.2 });
   else loadLevel(state.campaignLevel);
 };
 document.getElementById('resultHubBtn').onclick = returnToHub;
