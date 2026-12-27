@@ -1,0 +1,12 @@
+{
+  "name": "vitrarium-evolution",
+  "version": "1.0.0",
+  "description": "VITRARIUM — A terrarium evolution game and living ecosystem builder.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
