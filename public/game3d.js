@@ -1,495 +1,463 @@
 import * as THREE from './vendor/three.module.js';
 
 /* ============================================================================
-   VITRARIUM 3D — Full 3D Vertical Terrarium Evolution Engine & 3D Studio
+   VITRARIUM: MICRO-GENESIS 3D
+   Exponential Micro-to-Macro 3D Terrarium Evolution + Tougher Vertical AI
+   + Mobile-First Dual-Thumb 3D Controls + EP-Powered 3D Terrarium Architect
 ============================================================================ */
 
-const TANK_R = 23;
-const TANK_H = 46;
-const STAGE_XP = [0, 75, 195, 390, 660, 999999];
-const STAGE_RADII = [0, 0.95, 1.35, 1.8, 2.3, 2.85];
-
-const ESSENCES = {
-  chloro: { name: 'Flora', icon: '🌿', color: '#4ade80', hex: 0x4ade80 },
-  swift:  { name: 'Swift', icon: '💧', color: '#38bdf8', hex: 0x38bdf8 },
-  toxin:  { name: 'Toxin', icon: '🧪', color: '#fb7185', hex: 0xfb7185 },
-  chitin: { name: 'Chitin', icon: '🛡', color: '#fbbf24', hex: 0xfbbf24 },
-};
-const ESSENCE_KEYS = ['chloro', 'swift', 'toxin', 'chitin'];
-
-/* ============================================================================
-   WEB AUDIO SYNTHESIZER
-============================================================================ */
-class SoundFX {
-  constructor() { this.ctx = null; this.muted = false; }
+/* ----------------------------------------------------------------------------
+   1. SYNTHESIZED WEB AUDIO ENGINE
+---------------------------------------------------------------------------- */
+class BioSoundEngine {
+  constructor() { this.enabled = true; this.ctx = null; }
   init() {
-    if (this.muted) return;
+    if (!this.enabled) return;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) this.ctx = new AC();
     }
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   }
-  tone(freq, dur, type = 'sine', vol = 0.075, slideTo = null, delay = 0) {
-    if (this.muted || !this.ctx) return;
+  tone(freq, dur, type = 'sine', vol = 0.09, slideTo = null, delay = 0) {
+    if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + dur);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(35, slideTo), now + dur);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
     osc.stop(now + dur + 0.02);
   }
-  eat(tier = 0) { this.init(); const b = 330 + tier * 70 + Math.random() * 50; this.tone(b, 0.11, 'sine', 0.08, b * 1.48); }
-  dash() { this.init(); this.tone(240, 0.16, 'triangle', 0.07, 540); }
-  hit() { this.init(); this.tone(155, 0.18, 'sawtooth', 0.09, 62); }
-  evolve() { this.init(); [392, 493.88, 587.33, 783.99].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.09, f * 1.02, i * 0.075)); }
-  apexAlert() { this.init(); this.tone(128, 0.22, 'sawtooth', 0.07, 94); this.tone(106, 0.26, 'sawtooth', 0.07, 78, 0.16); }
-  crack() { this.init(); this.tone(920, 0.09, 'square', 0.07, 310); this.tone(540, 0.12, 'triangle', 0.08, 220, 0.04); }
-  escape() { this.init(); [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 0.36, 'triangle', 0.1, f * 1.01, i * 0.08)); }
-  place() { this.init(); this.tone(480 + Math.random() * 140, 0.08, 'sine', 0.06, 680); }
+  playEat(pitch = 480) { this.init(); this.tone(pitch, 0.095, 'sine', 0.08, pitch * 1.6); }
+  playBite() { this.init(); this.tone(210, 0.14, 'sawtooth', 0.11, 54); }
+  playTentacle() { this.init(); this.tone(185, 0.16, 'triangle', 0.1, 620); }
+  playPsionic() {
+    this.init();
+    this.tone(520, 0.28, 'sine', 0.08, 310);
+    this.tone(780, 0.28, 'sine', 0.07, 460);
+  }
+  playHurt() {
+    this.init();
+    this.tone(145, 0.22, 'sawtooth', 0.12, 52);
+    this.tone(95, 0.24, 'square', 0.07, 42, 0.04);
+  }
+  playEvolve() {
+    this.init();
+    [392, 493.88, 587.33, 783.99].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.095, f * 1.02, i * 0.07));
+  }
+  playGlassCrack() {
+    this.init();
+    this.tone(1780, 0.18, 'triangle', 0.11, 620);
+    this.tone(2380, 0.22, 'triangle', 0.09, 880, 0.02);
+  }
+  playGlassShatter() {
+    this.init();
+    [1200, 1850, 2400, 3100, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.tone(f, i < 4 ? 0.22 : 0.42, i < 4 ? 'sawtooth' : 'triangle', 0.09, f * (i < 4 ? 0.45 : 1.02), i * 0.055);
+    });
+  }
 }
-const sfx = new SoundFX();
+const sfx = new BioSoundEngine();
 
-/* ============================================================================
-   EVOLUTION TREE (DIET-DRIVEN 3D MORPHOLOGY & VERTICAL ADAPTATIONS)
-============================================================================ */
-const EVOLUTIONS = {
-  2: [
-    {
-      id: 'flagellate', name: 'Jet Flagellate', essence: 'swift',
-      desc: 'Articulated 3D whip-tail & side fins for fast vertical diving and climbing.',
-      morph: { tail: 'whip', fins: true },
-      stats: { speed: 1.24, vertSpeed: 1.28, waterAff: 1.3, landAff: 0.95, hp: 25 },
-      ability: { name: 'Jet Surge', icon: '💨', type: 'dash', cd: 2.2, power: 1.38 }
-    },
-    {
-      id: 'moss_polyp', name: 'Chloro Polyp', essence: 'chloro',
-      desc: 'Glowing botanical fronds regenerate health in upper sunbeams & flora ledges.',
-      morph: { fronds: true, glow: 0x4ade80 },
-      stats: { hp: 48, regen: 3.4, waterAff: 1.08, landAff: 1.16 },
-      ability: { name: 'Spore Heal', icon: '🌿', type: 'heal', cd: 4.3, power: 30 }
-    },
-    {
-      id: 'hydra_sting', name: 'Stinging Hydra', essence: 'toxin',
-      desc: 'Venomous barbs & mandibles let you puncture mid-layer rivals & cloud pursuers.',
-      morph: { spikes: true, mandibles: true },
-      stats: { bite: 1.34, speed: 1.08, hp: 28 },
-      ability: { name: 'Venom Cloud', icon: '🧪', type: 'venom', cd: 3.3, power: 1.1 }
-    },
-    {
-      id: 'diatom_shell', name: 'Silica Diatom', essence: 'chitin',
-      desc: 'Faceted 3D armor plates absorb bites when venturing into higher danger zones.',
-      morph: { shell: true, plates: 3 },
-      stats: { armor: 0.26, hp: 58, landAff: 1.14, sealDmg: 1.28 },
-      ability: { name: 'Shell Curl', icon: '🛡', type: 'shield', cd: 3.9, power: 2.4 }
-    },
-  ],
-  3: [
-    {
-      id: 'mudskipper', name: 'Tidal Strider', essence: 'swift',
-      desc: 'Amphibious fins + legs master both deep water and upper air canopy ledges!',
-      morph: { legs: 4, fins: true, tail: 'long' },
-      stats: { speed: 1.18, vertSpeed: 1.25, waterAff: 1.3, landAff: 1.3, hp: 40 },
-      ability: { name: 'Hydro Leap', icon: '🌊', type: 'dash', cd: 2.0, power: 1.52 }
-    },
-    {
-      id: 'moss_slug', name: 'Canopy Nudibranch', essence: 'chloro',
-      desc: 'Camouflage fronds reduce predator detection as you climb into mid-high strata.',
-      morph: { fronds: true, glow: 0x86efac },
-      stats: { hp: 65, regen: 4.8, stealth: 0.65, landAff: 1.22 },
-      ability: { name: 'Bloom Nova', icon: '✨', type: 'heal', cd: 4.0, power: 42 }
-    },
-    {
-      id: 'venom_crawler', name: 'Fang Centipede', essence: 'toxin',
-      desc: 'Segmented venomous hunter — ambush larger mid-zone predators after poisoning them!',
-      morph: { segments: 3, mandibles: true, legs: 6, glow: 0xfb7185 },
-      stats: { bite: 1.44, speed: 1.14, landAff: 1.25, hp: 38 },
-      ability: { name: 'Toxic Wake', icon: '☠️', type: 'venom', cd: 2.9, power: 1.4 }
-    },
-    {
-      id: 'trilobite', name: 'Armored Trilobite', essence: 'chitin',
-      desc: 'Overlapping carapace plates resist desert sun-heat and shrug off upper predators.',
-      morph: { shell: true, plates: 5, legs: 6 },
-      stats: { armor: 0.4, hp: 85, heatResist: true, sealDmg: 1.48 },
-      ability: { name: 'Iron Guard', icon: '🪨', type: 'shield', cd: 3.7, power: 2.7 }
-    },
-  ],
-  4: [
-    {
-      id: 'dart_newt', name: 'Prism Sky-Newt', essence: 'swift',
-      desc: 'Blistering 3D propulsion & glider fins let you dart past the Apex Guardian.',
-      morph: { tail: 'long', legs: 4, wings: true, glow: 0x38bdf8 },
-      stats: { speed: 1.22, vertSpeed: 1.32, waterAff: 1.35, landAff: 1.35, hp: 55 },
-      ability: { name: 'Sonic Ascent', icon: '⚡', type: 'dash', cd: 1.8, power: 1.7 }
-    },
-    {
-      id: 'vine_stalker', name: 'Symbiotic Vineback', essence: 'chloro',
-      desc: 'Living canopy mantle rapidly restores vitality & knocks back hunters in 3D.',
-      morph: { fronds: true, spikes: true, legs: 4, glow: 0x4ade80 },
-      stats: { hp: 90, regen: 6.5, stealth: 0.55, sealDmg: 1.35 },
-      ability: { name: 'Pollen Burst', icon: '🌸', type: 'heal', cd: 3.8, power: 58 }
-    },
-    {
-      id: 'acid_mantis', name: 'Acid-Fang Mantis', essence: 'toxin',
-      desc: 'Corrosive enzymes melt rival armor AND start dissolving the top Escape Lid early!',
-      morph: { mandibles: true, spikes: true, legs: 6, glow: 0xf43f5e },
-      stats: { bite: 1.54, speed: 1.15, sealDmg: 1.6, hp: 60 },
-      ability: { name: 'Acid Mist', icon: '☣️', type: 'venom', cd: 2.6, power: 1.65 }
-    },
-    {
-      id: 'crystal_beetle', name: 'Quartz Horn-Beetle', essence: 'chitin',
-      desc: 'Gleaming 3D horn cracks the top lid early and deflects Apex strikes.',
-      morph: { horn: true, shell: true, plates: 6, legs: 6, glow: 0xfbbf24 },
-      stats: { armor: 0.5, hp: 112, sealDmg: 1.8, heatResist: true },
-      ability: { name: 'Crystal Aegis', icon: '💎', type: 'shield', cd: 3.5, power: 3.1 }
-    },
-  ],
-  5: [
-    {
-      id: 'apex_glider', name: 'Apex Sky-Leviathan', essence: 'swift',
-      desc: 'BREAKOUT FORM: Iridescent 3D wings soar straight to the crown & shatter the Escape Lid!',
-      morph: { wings: true, tail: 'long', glow: 0x38bdf8, crown: true },
-      stats: { speed: 1.28, vertSpeed: 1.4, hp: 95, sealDmg: 2.3, waterAff: 1.45, landAff: 1.45 },
-      ability: { name: 'Breakout Surge', icon: '🚀', type: 'ram', cd: 1.85, power: 2.3 }
-    },
-    {
-      id: 'apex_bloom', name: 'Apex Verdant Titan', essence: 'chloro',
-      desc: 'BREAKOUT FORM: Towering living flora titan — massive HP, regen, & lid-shattering burst!',
-      morph: { fronds: true, crown: true, horn: true, wings: true, glow: 0x4ade80 },
-      stats: { hp: 155, regen: 9.2, armor: 0.46, sealDmg: 2.15 },
-      ability: { name: 'Root Shatter', icon: '🌳', type: 'ram', cd: 2.2, power: 2.15 }
-    },
-    {
-      id: 'apex_reaper', name: 'Apex Venom Sovereign', essence: 'toxin',
-      desc: 'BREAKOUT FORM: Devour even the Crown Guardian and corrode straight through the lid!',
-      morph: { mandibles: true, spikes: true, wings: true, crown: true, glow: 0xfb7185 },
-      stats: { bite: 1.9, speed: 1.2, hp: 115, sealDmg: 2.4 },
-      ability: { name: 'Corrosive Lunge', icon: '🔥', type: 'ram', cd: 1.95, power: 2.4 }
-    },
-    {
-      id: 'apex_juggernaut', name: 'Apex Glass-Breaker', essence: 'chitin',
-      desc: 'BREAKOUT FORM: Armored 3D battering ram — shrugs off Apex jaws & smashes the ceiling lid!',
-      morph: { horn: true, shell: true, plates: 7, crown: true, glow: 0xfbbf24 },
-      stats: { armor: 0.62, hp: 175, sealDmg: 2.8, heatResist: true },
-      ability: { name: 'Glass Ram', icon: '💥', type: 'ram', cd: 2.0, power: 2.8 }
-    },
-  ],
-};
-
-/* ============================================================================
-   5 STRATIFIED 3D CAMPAIGN TERRARIUMS (WATER, LAND, HYBRID, DESERT, ABYSS)
-============================================================================ */
-const CAMPAIGN_LEVELS = [
+/* ----------------------------------------------------------------------------
+   2. VESSEL PROFILES, CAMPAIGN TERRARIUMS & 2-AXIS EVOLUTION DATA
+---------------------------------------------------------------------------- */
+const BASE_VESSEL_SHAPES = [
   {
-    id: 0,
-    name: 'The Dewdrop Jar',
-    biomeLabel: '85% Water · Vertical Pond Jar',
-    waterPct: 85,
-    waterY: 39,
-    vessel: 'jar',
-    starterName: 'Pond Amoeba',
-    starterColor: 0x5eead4,
-    escapeName: 'Cork Stopper',
-    rewardEP: 160,
-    fogColor: 0x07262d,
-    bgColor: 0x051a20,
-    waterColor: 0x0e7490,
-    floorColor: 0x1e4d3a,
-    ledgeColor: 0x2f6d4a,
-    glassColor: 0x99f6e4,
-    sunColor: 0xfef9c3,
-    species: {
-      0: [
-        { name: 'Algae Speck', ess: 'chloro', hex: 0x4ade80, r: 0.42 },
-        { name: 'Micro Plankton', ess: 'swift', hex: 0x38bdf8, r: 0.4 },
-        { name: 'Silica Diatom', ess: 'chitin', hex: 0xfbbf24, r: 0.45 },
-      ],
-      1: [
-        { name: 'Paramecium', ess: 'swift', hex: 0x7dd3fc, r: 0.85, speed: 5.5, yMin: 2, yMax: 18, habitat: 'water', tail: 'whip' },
-        { name: 'Rotifer', ess: 'chloro', hex: 0x86efac, r: 0.9, speed: 4.5, yMin: 2, yMax: 16, habitat: 'water', fronds: true },
-        { name: 'Red Mite', ess: 'toxin', hex: 0xfda4af, r: 0.85, speed: 5.2, yMin: 3, yMax: 20, habitat: 'both' },
-      ],
-      2: [
-        { name: 'Water Flea', ess: 'swift', hex: 0x38bdf8, r: 1.3, speed: 7.4, yMin: 13, yMax: 30, habitat: 'water', fins: true },
-        { name: 'Pond Snail', ess: 'chitin', hex: 0xfbbf24, r: 1.4, speed: 4.6, yMin: 12, yMax: 28, habitat: 'both', shell: true },
-        { name: 'Hydra Polyp', ess: 'toxin', hex: 0xfb7185, r: 1.32, speed: 6.0, yMin: 14, yMax: 31, habitat: 'water', spikes: true },
-      ],
-      3: [
-        { name: 'Dart Tadpole', ess: 'swift', hex: 0x2dd4bf, r: 1.85, speed: 8.6, yMin: 22, yMax: 38, habitat: 'water', tail: 'long', fins: true },
-        { name: 'Glass Beetle', ess: 'chitin', hex: 0xf59e0b, r: 1.9, speed: 7.2, yMin: 23, yMax: 39, habitat: 'both', shell: true, legs: 6 },
-      ],
-      4: [
-        { name: 'Diving Beetle', ess: 'chitin', hex: 0xeab308, r: 2.45, speed: 9.0, yMin: 30, yMax: 42, habitat: 'water', shell: true, mandibles: true, legs: 6 },
-      ],
-      5: [
-        { name: 'Crown Pond Newt', ess: 'toxin', hex: 0xf97316, r: 3.3, speed: 9.8, yMin: 34, yMax: 43, habitat: 'both', tail: 'long', legs: 4, crown: true, mandibles: true, glow: 0xfb923c },
-      ],
-    },
+    id: 'globe', name: 'Dewdrop Globe', cost: 0,
+    bottomY: -3.5, topY: 4.0, lidY: 3.9, lidRadius: 2.05, isFaceted: false,
+    baseUnitRadius(y) {
+      const t = (y + 3.5) / 7.5;
+      if (t < 0.08) return 2.8 + (t / 0.08) * 1.1;
+      if (t < 0.85) return 3.9 + Math.sin(((t - 0.08) / 0.77) * Math.PI) * 1.15;
+      return 3.9 - ((t - 0.85) / 0.15) * 1.85;
+    }
   },
   {
-    id: 1,
-    name: 'Moss & Bark Vivarium',
-    biomeLabel: '18% Puddle · 82% Vertical Forest',
-    waterPct: 18,
-    waterY: 8,
-    vessel: 'vivarium',
-    starterName: 'Spore Slime',
-    starterColor: 0x86efac,
-    escapeName: 'Brass Mesh Vent',
-    rewardEP: 210,
-    fogColor: 0x0e2217,
-    bgColor: 0x09170f,
-    waterColor: 0x155e63,
-    floorColor: 0x23442b,
-    ledgeColor: 0x4b3828,
-    glassColor: 0x86efac,
-    sunColor: 0xdcfce7,
-    species: {
-      0: [
-        { name: 'Moss Spore', ess: 'chloro', hex: 0x4ade80, r: 0.42 },
-        { name: 'Amber Sap', ess: 'chitin', hex: 0xfbbf24, r: 0.45 },
-        { name: 'Venom Berry', ess: 'toxin', hex: 0xfb7185, r: 0.42 },
-      ],
-      1: [
-        { name: 'Springtail', ess: 'swift', hex: 0x7dd3fc, r: 0.85, speed: 6.0, yMin: 2, yMax: 18, habitat: 'land', legs: 6 },
-        { name: 'Bark Mite', ess: 'chloro', hex: 0x86efac, r: 0.88, speed: 4.8, yMin: 2, yMax: 16, habitat: 'land', legs: 4 },
-        { name: 'Spore Ant', ess: 'toxin', hex: 0xfb7185, r: 0.88, speed: 5.8, yMin: 4, yMax: 20, habitat: 'land', legs: 6 },
-      ],
-      2: [
-        { name: 'Armored Pillbug', ess: 'chitin', hex: 0xf59e0b, r: 1.35, speed: 5.5, yMin: 12, yMax: 29, habitat: 'land', shell: true, plates: 4 },
-        { name: 'Leaf Hopper', ess: 'chloro', hex: 0x4ade80, r: 1.3, speed: 7.4, yMin: 14, yMax: 30, habitat: 'land', legs: 6, wings: true },
-        { name: 'Fire Ant', ess: 'toxin', hex: 0xf43f5e, r: 1.34, speed: 7.6, yMin: 14, yMax: 31, habitat: 'land', mandibles: true, legs: 6 },
-      ],
-      3: [
-        { name: 'Stag Grub', ess: 'chitin', hex: 0xfbbf24, r: 1.85, speed: 7.2, yMin: 22, yMax: 37, habitat: 'land', horn: true, segments: 3 },
-        { name: 'Canopy Spider', ess: 'toxin', hex: 0xe11d48, r: 1.9, speed: 8.8, yMin: 24, yMax: 39, habitat: 'land', legs: 6, mandibles: true },
-      ],
-      4: [
-        { name: 'Wolf Spider', ess: 'toxin', hex: 0xbe123c, r: 2.5, speed: 9.6, yMin: 30, yMax: 42, habitat: 'land', legs: 6, mandibles: true, spikes: true },
-      ],
-      5: [
-        { name: 'Emerald Mantis', ess: 'chloro', hex: 0x10b981, r: 3.4, speed: 10.4, yMin: 34, yMax: 43, habitat: 'land', legs: 6, mandibles: true, wings: true, crown: true, glow: 0x34d399 },
-      ],
-    },
+    id: 'flask', name: "Alchemist's Flask", cost: 0,
+    bottomY: -3.8, topY: 4.5, lidY: 4.45, lidRadius: 1.55, isFaceted: false,
+    baseUnitRadius(y) {
+      if (y < -3.0) return 3.4 + ((y + 3.8) / 0.8) * 1.3;
+      if (y < 0.8) return 4.7 - ((y + 3.0) / 3.8) * 1.1;
+      if (y < 2.8) return 3.6 - ((y - 0.8) / 2.0) * 2.05;
+      return 1.55;
+    }
   },
   {
-    id: 2,
-    name: 'Mangrove Paludarium',
-    biomeLabel: '50% Tidal Water · 50% Air Canopy',
-    waterPct: 50,
-    waterY: 23,
-    hasTide: true,
-    vessel: 'vivarium',
-    starterName: 'Tidal Ciliate',
-    starterColor: 0x38bdf8,
-    escapeName: 'Misting Nozzle',
-    rewardEP: 260,
-    fogColor: 0x0a252e,
-    bgColor: 0x061920,
-    waterColor: 0x0284c7,
-    floorColor: 0x2d4c34,
-    ledgeColor: 0x5c422c,
-    glassColor: 0x7dd3fc,
-    sunColor: 0xbae6fd,
-    species: {
-      0: [
-        { name: 'Tidal Plankton', ess: 'swift', hex: 0x38bdf8, r: 0.42 },
-        { name: 'Mangrove Nectar', ess: 'chloro', hex: 0x4ade80, r: 0.45 },
-        { name: 'Dart Pollen', ess: 'toxin', hex: 0xfb7185, r: 0.42 },
-        { name: 'Shell Grit', ess: 'chitin', hex: 0xfbbf24, r: 0.45 },
-      ],
-      1: [
-        { name: 'Brine Shrimp', ess: 'swift', hex: 0x38bdf8, r: 0.85, speed: 6.2, yMin: 2, yMax: 20, habitat: 'water', tail: 'whip' },
-        { name: 'Mud Mite', ess: 'chitin', hex: 0xfde047, r: 0.9, speed: 5.2, yMin: 4, yMax: 22, habitat: 'both', legs: 4 },
-      ],
-      2: [
-        { name: 'Fiddler Crab', ess: 'chitin', hex: 0xfb923c, r: 1.38, speed: 6.8, yMin: 12, yMax: 29, habitat: 'both', shell: true, mandibles: true, legs: 6 },
-        { name: 'Poison Tadpole', ess: 'toxin', hex: 0xf43f5e, r: 1.3, speed: 7.6, yMin: 10, yMax: 24, habitat: 'water', tail: 'long' },
-        { name: 'Reed Hopper', ess: 'chloro', hex: 0x4ade80, r: 1.32, speed: 7.4, yMin: 21, yMax: 34, habitat: 'land', legs: 4, wings: true },
-      ],
-      3: [
-        { name: 'Mudskipper', ess: 'swift', hex: 0x22d3ee, r: 1.9, speed: 8.8, yMin: 18, yMax: 36, habitat: 'both', fins: true, legs: 4, tail: 'long' },
-        { name: 'Marsh Dart-Frog', ess: 'toxin', hex: 0xec4899, r: 1.9, speed: 8.6, yMin: 22, yMax: 38, habitat: 'both', legs: 4, glow: 0xf472b6 },
-      ],
-      4: [
-        { name: 'Mangrove Snapper', ess: 'chitin', hex: 0xf59e0b, r: 2.5, speed: 9.2, yMin: 28, yMax: 41, habitat: 'both', mandibles: true, fins: true, shell: true },
-      ],
-      5: [
-        { name: 'Glass Gecko', ess: 'swift', hex: 0x34d399, r: 3.4, speed: 10.6, yMin: 33, yMax: 43, habitat: 'both', tail: 'long', legs: 4, crown: true, glow: 0x6ee7b7 },
-      ],
-    },
+    id: 'cloche', name: 'Victorian Bell Dome', cost: 40,
+    bottomY: -3.6, topY: 4.4, lidY: 4.4, lidRadius: 0, hasGlassKnob: true, isFaceted: false,
+    baseUnitRadius(y) {
+      if (y < 1.2) return 4.25;
+      const t = Math.min(1, (y - 1.2) / 3.2);
+      return Math.max(0.25, 4.25 * Math.cos(t * Math.PI * 0.49));
+    }
   },
   {
-    id: 3,
-    name: 'Sun-Baked Desert Dome',
-    biomeLabel: '15% Oasis · 85% Scorching Dome',
-    waterPct: 15,
-    waterY: 7,
-    hasHeat: true,
-    vessel: 'dome',
-    starterName: 'Oasis Microbe',
-    starterColor: 0xfde047,
-    escapeName: 'Cracked Skylight',
-    rewardEP: 320,
-    fogColor: 0x2a1b0e,
-    bgColor: 0x1d1208,
-    waterColor: 0x0284c7,
-    floorColor: 0x926736,
-    ledgeColor: 0x7c4f28,
-    glassColor: 0xfde68a,
-    sunColor: 0xfed7aa,
-    species: {
-      0: [
-        { name: 'Salt Crystal', ess: 'chitin', hex: 0xfbbf24, r: 0.45 },
-        { name: 'Cactus Nectar', ess: 'chloro', hex: 0x4ade80, r: 0.44 },
-        { name: 'Scorpion Venom', ess: 'toxin', hex: 0xfb7185, r: 0.42 },
-      ],
-      1: [
-        { name: 'Sand Mite', ess: 'chitin', hex: 0xfcd34d, r: 0.85, speed: 6.0, yMin: 2, yMax: 18, habitat: 'land', legs: 6 },
-        { name: 'Oasis Larva', ess: 'swift', hex: 0x38bdf8, r: 0.85, speed: 6.2, yMin: 1, yMax: 12, habitat: 'water' },
-      ],
-      2: [
-        { name: 'Jewel Beetle', ess: 'chitin', hex: 0xeab308, r: 1.4, speed: 7.4, yMin: 13, yMax: 30, habitat: 'land', shell: true, horn: true },
-        { name: 'Sun Ant', ess: 'toxin', hex: 0xf43f5e, r: 1.32, speed: 8.0, yMin: 14, yMax: 31, habitat: 'land', mandibles: true, legs: 6 },
-        { name: 'Succulent Slug', ess: 'chloro', hex: 0x4ade80, r: 1.35, speed: 5.8, yMin: 12, yMax: 28, habitat: 'land', fronds: true },
-      ],
-      3: [
-        { name: 'Horned Gecko', ess: 'swift', hex: 0xfb923c, r: 1.9, speed: 9.2, yMin: 22, yMax: 37, habitat: 'land', legs: 4, tail: 'long', spikes: true },
-        { name: 'Vinegaroon', ess: 'toxin', hex: 0xe11d48, r: 1.95, speed: 8.6, yMin: 24, yMax: 39, habitat: 'land', mandibles: true, tail: 'whip', legs: 6 },
-      ],
-      4: [
-        { name: 'Armored Skink', ess: 'chitin', hex: 0xd97706, r: 2.55, speed: 9.4, yMin: 30, yMax: 41, habitat: 'land', shell: true, tail: 'long', legs: 4 },
-      ],
-      5: [
-        { name: 'Emperor Scorpion', ess: 'toxin', hex: 0xdc2626, r: 3.5, speed: 10.6, yMin: 33, yMax: 42, habitat: 'land', mandibles: true, shell: true, tail: 'long', crown: true, legs: 6, glow: 0xf87171 },
-      ],
-    },
+    id: 'wardian', name: 'Brass Octagon Citadel', cost: 60,
+    bottomY: -3.8, topY: 4.6, lidY: 4.55, lidRadius: 1.4, isFaceted: true, segments: 8,
+    baseUnitRadius(y) {
+      if (y < 1.8) return 4.35;
+      const t = Math.min(1, (y - 1.8) / 2.8);
+      return 4.35 - t * 2.95;
+    }
   },
   {
-    id: 4,
-    name: 'Bioluminescent Abyss',
-    biomeLabel: '80% Deep Glow · Thermal Vents',
-    waterPct: 80,
-    waterY: 41,
-    isAbyss: true,
-    vessel: 'hex',
-    starterName: 'Abyssal Spark',
-    starterColor: 0xc084fc,
-    escapeName: 'Pressurized Valve',
-    rewardEP: 420,
-    fogColor: 0x090e26,
-    bgColor: 0x050817,
-    waterColor: 0x1e1b4b,
-    floorColor: 0x1f1d4a,
-    ledgeColor: 0x3b246b,
-    glassColor: 0xc084fc,
-    sunColor: 0xe879f9,
-    species: {
-      0: [
-        { name: 'Glow Spore', ess: 'chloro', hex: 0x4ade80, r: 0.45 },
-        { name: 'Pulse Plankton', ess: 'swift', hex: 0x38bdf8, r: 0.45 },
-        { name: 'Abyss Venom', ess: 'toxin', hex: 0xf472b6, r: 0.45 },
-        { name: 'Quartz Shard', ess: 'chitin', hex: 0xfbbf24, r: 0.46 },
-      ],
-      1: [
-        { name: 'Neon Copepod', ess: 'swift', hex: 0x38bdf8, r: 0.88, speed: 6.8, yMin: 2, yMax: 18, habitat: 'water', glow: 0x38bdf8 },
-        { name: 'Glow Polyp', ess: 'chloro', hex: 0x4ade80, r: 0.9, speed: 5.4, yMin: 2, yMax: 16, habitat: 'water', fronds: true, glow: 0x4ade80 },
-      ],
-      2: [
-        { name: 'Glass Shrimp', ess: 'swift', hex: 0x67e8f9, r: 1.38, speed: 8.2, yMin: 13, yMax: 30, habitat: 'water', tail: 'whip', glow: 0x22d3ee },
-        { name: 'Sting Jelly', ess: 'toxin', hex: 0xf472b6, r: 1.42, speed: 6.6, yMin: 14, yMax: 32, habitat: 'water', fronds: true, glow: 0xec4899 },
-        { name: 'Crystal Isopod', ess: 'chitin', hex: 0xfcd34d, r: 1.42, speed: 7.0, yMin: 12, yMax: 29, habitat: 'both', shell: true, glow: 0xfbbf24 },
-      ],
-      3: [
-        { name: 'Volt Eel', ess: 'swift', hex: 0x818cf8, r: 1.95, speed: 9.8, yMin: 22, yMax: 38, habitat: 'water', tail: 'long', segments: 3, glow: 0x6366f1 },
-        { name: 'Venom Nudibranch', ess: 'toxin', hex: 0xe879f9, r: 1.95, speed: 8.4, yMin: 24, yMax: 39, habitat: 'both', spikes: true, glow: 0xd946ef },
-      ],
-      4: [
-        { name: 'Crystal Crab', ess: 'chitin', hex: 0xf59e0b, r: 2.6, speed: 9.6, yMin: 30, yMax: 42, habitat: 'both', shell: true, mandibles: true, horn: true, glow: 0xfbbf24 },
-      ],
-      5: [
-        { name: 'Leviathan Axolotl', ess: 'swift', hex: 0xe879f9, r: 3.6, speed: 11.0, yMin: 34, yMax: 43, habitat: 'water', fronds: true, tail: 'long', legs: 4, crown: true, glow: 0xf0abfc },
-      ],
-    },
+    id: 'apothecary', name: 'Apothecary Vault', cost: 80,
+    bottomY: -4.0, topY: 4.5, lidY: 4.5, lidRadius: 2.35, isFaceted: false,
+    baseUnitRadius(y) {
+      if (y < -3.5) return 3.3 + Math.sin(((y + 4.0) / 0.5) * Math.PI * 0.5) * 0.7;
+      if (y < 2.6) return 4.1;
+      if (y < 3.6) return 4.1 - Math.sin(((y - 2.6) / 1.0) * Math.PI * 0.5) * 1.75;
+      return 2.35;
+    }
   },
 ];
 
-/* ============================================================================
-   3D TERRARIUM BUILDER CATALOG & SAVE DATA
-============================================================================ */
-const BUILDER_ITEMS = {
-  flora: [
-    { id: 's_ledge', label: 'Moss Ledge', icon: '🌿', cost: 15, kind: 'ledge', hex: 0x2f6d4a },
-    { id: 's_shroom', label: 'Glow Mushroom', icon: '🍄', cost: 25, kind: 'shroom', hex: 0x4ade80 },
-    { id: 's_crystal', label: 'Quartz Spire', icon: '💎', cost: 35, kind: 'crystal', hex: 0xfbbf24 },
-    { id: 's_vent', label: 'Thermal Geyser', icon: '🫧', cost: 45, kind: 'vent', hex: 0x38bdf8 },
-    { id: 's_bloom', label: 'Nutrient Bloom', icon: '🌸', cost: 20, kind: 'bloom', hex: 0xf472b6 },
-  ],
-  fauna: [
-    { id: 'c_micro', label: 'Springtail', icon: '🦟', cost: 20, tier: 1, ess: 'swift', hex: 0x7dd3fc, r: 0.9, speed: 6.2, habitat: 'both', legs: 4 },
-    { id: 'c_snail', label: 'Armor Snail', icon: '🐌', cost: 35, tier: 2, ess: 'chitin', hex: 0xfbbf24, r: 1.38, speed: 5.4, habitat: 'both', shell: true },
-    { id: 'c_ant', label: 'Fire Ant', icon: '🐜', cost: 40, tier: 2, ess: 'toxin', hex: 0xfb7185, r: 1.32, speed: 7.6, habitat: 'land', mandibles: true, legs: 6 },
-    { id: 'c_shrimp', label: 'Glow Shrimp', icon: '🦐', cost: 40, tier: 2, ess: 'swift', hex: 0x38bdf8, r: 1.36, speed: 8.0, habitat: 'water', tail: 'whip', glow: 0x38bdf8 },
-    { id: 'c_frog', label: 'Dart Frog', icon: '🐸', cost: 65, tier: 3, ess: 'toxin', hex: 0x34d399, r: 1.9, speed: 8.8, habitat: 'both', legs: 4, glow: 0x4ade80 },
-    { id: 'c_beetle', label: 'Horn Beetle', icon: '🪲', cost: 75, tier: 4, ess: 'chitin', hex: 0xf59e0b, r: 2.5, speed: 9.2, habitat: 'both', shell: true, horn: true, legs: 6 },
-    { id: 'c_axolotl', label: 'Apex Axolotl', icon: '🐉', cost: 110, tier: 5, ess: 'swift', hex: 0xf472b6, r: 3.4, speed: 10.2, habitat: 'both', fronds: true, tail: 'long', crown: true, glow: 0xf472b6 },
-  ],
-  vessel: [
-    { id: 'v_jar', label: 'Mason Jar', icon: '🫙', vessel: 'jar', cost: 0 },
-    { id: 'v_vivarium', label: 'Vivarium Box', icon: '📦', vessel: 'vivarium', cost: 0 },
-    { id: 'v_dome', label: 'Desert Dome', icon: '🔮', vessel: 'dome', cost: 40 },
-    { id: 'v_hex', label: 'Hex Tank', icon: '⬡', vessel: 'hex', cost: 60 },
-  ],
-};
+const CAMPAIGN_LEVELS = [
+  {
+    level: 1,
+    title: 'Dewdrop Pond Globe',
+    biomeLabel: '82% Aquatic · Sunlit Pond Bowl',
+    waterPct: 82,
+    vesselId: 'globe',
+    worldScale: 32,
+    lighting: 'day',
+    glassMaxHp: 1000,
+    breachBiomass: 950,
+    rewardEP: 170,
+    difficulty: 1.0,
+    layers: [
+      { id: 'pebbles', color: '#78716c', topColor: '#a8a29e', style: 'pebbles', thickness: 0.65 },
+      { id: 'soil', color: '#3b2414', topColor: '#4f3520', style: 'soil', thickness: 0.95 },
+      { id: 'moss', color: '#3f6212', topColor: '#65a30d', style: 'moss', thickness: 0.6 },
+    ],
+    decor: [
+      { id: 'fern', x: -45, z: -38, scale: 18 },
+      { id: 'fern', x: 52, z: -28, scale: 16 },
+      { id: 'echeveria', x: 38, z: 42, scale: 17 },
+      { id: 'moss_mound', x: -35, z: 44, scale: 20 },
+      { id: 'amethyst', x: 48, z: -48, scale: 19 },
+      { id: 'amethyst', x: -58, z: 12, scale: 16 },
+      { id: 'amanita', x: 14, z: -55, scale: 15 },
+      { id: 'driftwood', x: -8, z: 18, scale: 24 },
+      { id: 'jade', x: 0, z: -28, scale: 21 },
+    ],
+  },
+  {
+    level: 2,
+    title: 'Moss & Bark Vivarium',
+    biomeLabel: '18% Forest Puddle · 82% Land',
+    waterPct: 18,
+    vesselId: 'flask',
+    worldScale: 36,
+    lighting: 'grow',
+    glassMaxHp: 1350,
+    breachBiomass: 1200,
+    rewardEP: 220,
+    difficulty: 1.18,
+    layers: [
+      { id: 'charcoal', color: '#1e293b', topColor: '#334155', style: 'grit', thickness: 0.7 },
+      { id: 'soil', color: '#3b2414', topColor: '#4f3520', style: 'soil', thickness: 0.95 },
+      { id: 'moss', color: '#365314', topColor: '#4d7c0f', style: 'moss', thickness: 0.65 },
+    ],
+    decor: [
+      { id: 'bio_shroom', x: -42, z: -32, scale: 20 },
+      { id: 'bio_shroom', x: 44, z: 36, scale: 19 },
+      { id: 'amethyst', x: 0, z: -52, scale: 22 },
+      { id: 'quartz', x: -54, z: 24, scale: 20 },
+      { id: 'haworthia', x: 32, z: -38, scale: 17 },
+      { id: 'driftwood', x: 12, z: 14, scale: 25 },
+      { id: 'fern', x: -24, z: 44, scale: 19 },
+    ],
+  },
+  {
+    level: 3,
+    title: 'Mangrove Tidal Paludarium',
+    biomeLabel: '50% Live Tidal Water · 50% Canopy',
+    waterPct: 50,
+    hasTide: true,
+    vesselId: 'apothecary',
+    worldScale: 39,
+    lighting: 'day',
+    glassMaxHp: 1700,
+    breachBiomass: 1450,
+    rewardEP: 280,
+    difficulty: 1.32,
+    layers: [
+      { id: 'pebbles', color: '#64748b', topColor: '#94a3b8', style: 'pebbles', thickness: 0.7 },
+      { id: 'clay', color: '#78350f', topColor: '#92400e', style: 'sand', thickness: 0.95 },
+      { id: 'moss', color: '#2d5a27', topColor: '#4d7c0f', style: 'moss', thickness: 0.55 },
+    ],
+    decor: [
+      { id: 'jade', x: -46, z: -34, scale: 24 },
+      { id: 'fern', x: 48, z: -26, scale: 20 },
+      { id: 'driftwood', x: 0, z: 10, scale: 28 },
+      { id: 'fittonia', x: -42, z: 46, scale: 19 },
+      { id: 'quartz', x: 46, z: 44, scale: 22 },
+      { id: 'bio_shroom', x: 10, z: -52, scale: 20 },
+    ],
+  },
+  {
+    level: 4,
+    title: 'Victorian Desert Cloche',
+    biomeLabel: '12% Oasis · 88% Scorching Dome',
+    waterPct: 12,
+    hasHeat: true,
+    vesselId: 'cloche',
+    worldScale: 42,
+    lighting: 'sunset',
+    glassMaxHp: 2150,
+    breachBiomass: 1750,
+    rewardEP: 340,
+    difficulty: 1.48,
+    layers: [
+      { id: 'pebbles', color: '#78716c', topColor: '#a8a29e', style: 'pebbles', thickness: 0.75 },
+      { id: 'sand', color: '#d97706', topColor: '#f59e0b', style: 'sand', thickness: 1.25 },
+    ],
+    decor: [
+      { id: 'cactus', x: -48, z: -28, scale: 22 },
+      { id: 'jade', x: 46, z: -32, scale: 24 },
+      { id: 'echeveria', x: -34, z: 50, scale: 19 },
+      { id: 'quartz', x: 44, z: 44, scale: 22 },
+      { id: 'slate_rock', x: 0, z: -56, scale: 24 },
+      { id: 'driftwood', x: -16, z: -12, scale: 25 },
+    ],
+  },
+  {
+    level: 5,
+    title: 'Abyssal Octagon Citadel',
+    biomeLabel: '76% Deep Glow Water · Apex Vault',
+    waterPct: 76,
+    vesselId: 'wardian',
+    worldScale: 45,
+    lighting: 'night',
+    glassMaxHp: 2700,
+    breachBiomass: 2100,
+    rewardEP: 450,
+    difficulty: 1.65,
+    layers: [
+      { id: 'charcoal', color: '#1e293b', topColor: '#334155', style: 'grit', thickness: 0.85 },
+      { id: 'soil', color: '#1e1b4b', topColor: '#312e81', style: 'soil', thickness: 1.05 },
+    ],
+    decor: [
+      { id: 'amethyst', x: -58, z: -44, scale: 26 },
+      { id: 'quartz', x: 58, z: -40, scale: 25 },
+      { id: 'bio_shroom', x: -46, z: 48, scale: 23 },
+      { id: 'fittonia', x: 48, z: 44, scale: 20 },
+      { id: 'lantern', x: 0, z: -56, scale: 24 },
+      { id: 'driftwood', x: 0, z: 8, scale: 28 },
+    ],
+  },
+];
 
-const STORAGE_KEY = 'vitrarium_3d_save_v1';
+const WEAPON_EVOLUTIONS = [
+  {
+    id: 'jaws', name: 'Crushing Mandibles', dnaType: 'red', dnaLabel: '🥩 Carnivore',
+    icon: '🦷', skill1: 'BITE', skill2: 'LUNGE', skillIcon: '💥', color: '#fb7185',
+    desc: 'Armored chitin pincers & dorsal spikes. High bite damage vs rivals and heavy kinetic glass-ramming force.'
+  },
+  {
+    id: 'tentacles', name: 'Grasping Tentacles', dnaType: 'teal', dnaLabel: '🌿 Flora-Hydro',
+    icon: '🐙', skill1: 'LASH', skill2: 'VORTEX', skillIcon: '🌀', color: '#2dd4bf',
+    desc: '6 animated whipping tentacles reel in fleeing prey, pull plankton blooms, and siphon +18 HP on Vortex.'
+  },
+  {
+    id: 'psionic', name: 'Psionic Mind Core', dnaType: 'purple', dnaLabel: '🔮 Psionic',
+    icon: '🧠', skill1: 'PULSE', skill2: 'BLAST', skillIcon: '✨', color: '#c084fc',
+    desc: 'Floating crystal neural crown. Wider cilia suction & harmonic blasts that stun hunters and fracture glass from afar.'
+  },
+];
+
+const LOCOMOTION_EVOLUTIONS = [
+  {
+    id: 'swimmer', name: 'Hydro-Jet Fins', dnaType: 'teal', icon: '🐟', color: '#38bdf8',
+    desc: 'Undulating bioluminescent tail & side fins. Maximum speed and crisp vertical diving inside aquatic layers.'
+  },
+  {
+    id: 'walker', name: 'Arthropod Chitin Legs', dnaType: 'red', icon: '🪲', color: '#fb7185',
+    desc: '6 jointed insectoid legs + hardened carapace (+25% damage resistance & desert heat immunity).'
+  },
+  {
+    id: 'flyer', name: 'Iridescent Glider Wings', dnaType: 'purple', icon: '🦋', color: '#c084fc',
+    desc: 'Translucent fluttering wings grant effortless vertical ascent through dry air & canopy strata up to the lid.'
+  },
+];
+
+const BUILDER_CATALOG = [
+  { id: 'echeveria', name: 'Echeveria Rosette', cost: 20, badge: '+Flora', color: '#34d399' },
+  { id: 'fern', name: 'Sword Fern', cost: 20, badge: '+Flora', color: '#10b981' },
+  { id: 'haworthia', name: 'Zebra Spire', cost: 25, badge: '+Flora', color: '#059669' },
+  { id: 'cactus', name: 'Barrel Cactus', cost: 30, badge: '+Carniv', color: '#f43f5e' },
+  { id: 'jade', name: 'Jade Canopy Tree', cost: 35, badge: '+Flora', color: '#34d399' },
+  { id: 'fittonia', name: 'Crimson Jungle', cost: 30, badge: '+Carniv', color: '#fb7185' },
+  { id: 'moss_mound', name: 'Moss Cushion', cost: 15, badge: '+Flora', color: '#84cc16' },
+  { id: 'amethyst', name: 'Amethyst Monolith', cost: 40, badge: '+Psionic', color: '#a855f7' },
+  { id: 'quartz', name: 'Quartz Obelisk', cost: 40, badge: '+Psionic', color: '#38bdf8' },
+  { id: 'bio_shroom', name: 'Glow Mycena', cost: 35, badge: '+Psionic', color: '#c084fc' },
+  { id: 'amanita', name: 'Titan Toadstool', cost: 35, badge: '+Carniv', color: '#ef4444' },
+  { id: 'driftwood', name: 'Driftwood Arch', cost: 30, badge: 'Arch', color: '#a16207' },
+  { id: 'slate_rock', name: 'Slate Peak', cost: 25, badge: 'Cliff', color: '#64748b' },
+  { id: 'lantern', name: 'Zen Stone Shrine', cost: 45, badge: 'Beacon', color: '#fbbf24' },
+];
+
+const SUBSTRATE_DEFS = [
+  { id: 'pebbles', name: 'River Gravel', cost: 10, color: '#78716c', topColor: '#a8a29e', style: 'pebbles', thickness: 0.7 },
+  { id: 'charcoal', name: 'Charcoal', cost: 10, color: '#1e293b', topColor: '#334155', style: 'grit', thickness: 0.6 },
+  { id: 'soil', name: 'Humus Soil', cost: 10, color: '#3b2414', topColor: '#4f3520', style: 'soil', thickness: 0.95 },
+  { id: 'sand', name: 'Silica Sand', cost: 10, color: '#d97706', topColor: '#f59e0b', style: 'sand', thickness: 0.85 },
+  { id: 'clay', name: 'Canyon Clay', cost: 10, color: '#9a3412', topColor: '#c2410c', style: 'sand', thickness: 0.8 },
+  { id: 'moss', name: 'Living Moss', cost: 15, color: '#3f6212', topColor: '#65a30d', style: 'moss', thickness: 0.65 },
+];
+
+/* ----------------------------------------------------------------------------
+   3. SAVE STATE (EARNED ECO-POINTS & CUSTOM 3D TERRARIUM)
+---------------------------------------------------------------------------- */
+const SAVE_KEY = 'vitrarium_microgenesis_save_v1';
 function defaultCustom() {
   return {
-    vessel: 'jar',
-    waterPct: 55,
-    items: [
-      { id: 's_ledge', x: -7, y: 12, z: -4 },
-      { id: 's_ledge', x: 8, y: 22, z: 5 },
-      { id: 's_shroom', x: -6, y: 14, z: -3 },
-      { id: 's_crystal', x: 9, y: 31, z: -5 },
-      { id: 's_vent', x: 0, y: 1, z: 8 },
-      { id: 'c_micro', x: -4, y: 7, z: 4 },
-      { id: 'c_snail', x: 6, y: 16, z: -3 },
-      { id: 'c_shrimp', x: -5, y: 20, z: 6 },
-      { id: 'c_frog', x: 4, y: 28, z: -4 },
+    vesselId: 'globe',
+    waterPct: 52,
+    lighting: 'day',
+    mound: 0.45,
+    slope: 0.25,
+    layers: [
+      { id: 'pebbles', color: '#78716c', topColor: '#a8a29e', style: 'pebbles', thickness: 0.7 },
+      { id: 'soil', color: '#3b2414', topColor: '#4f3520', style: 'soil', thickness: 0.95 },
+      { id: 'moss', color: '#3f6212', topColor: '#65a30d', style: 'moss', thickness: 0.6 },
+    ],
+    decor: [
+      { id: 'fern', x: -40, z: -32, scale: 18 },
+      { id: 'amethyst', x: 42, z: -36, scale: 19 },
+      { id: 'bio_shroom', x: -34, z: 42, scale: 18 },
+      { id: 'driftwood', x: 10, z: 12, scale: 24 },
+      { id: 'echeveria', x: 38, z: 36, scale: 17 },
     ],
   };
 }
 function loadSave() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
-      const p = JSON.parse(raw);
-      if (p && typeof p.ep === 'number') {
-        if (!p.custom || !Array.isArray(p.custom.items)) p.custom = defaultCustom();
-        if (!Array.isArray(p.unlockedVessels)) p.unlockedVessels = ['jar', 'vivarium'];
-        return p;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.ep === 'number') {
+        if (!parsed.custom || !Array.isArray(parsed.custom.layers)) parsed.custom = defaultCustom();
+        if (!Array.isArray(parsed.unlockedVessels)) parsed.unlockedVessels = ['globe', 'flask'];
+        return parsed;
       }
     }
   } catch (_) {}
-  return { ep: 120, cleared: [], unlockedVessels: ['jar', 'vivarium'], custom: defaultCustom() };
+  return { ep: 120, cleared: [], unlockedVessels: ['globe', 'flask'], custom: defaultCustom() };
 }
 let saveData = loadSave();
 function persistSave() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (_) {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
 }
 
-/* ============================================================================
-   THREE.JS SCENE SETUP
-============================================================================ */
-const viewport = document.getElementById('viewport');
+/* ----------------------------------------------------------------------------
+   4. GLOBAL MULTI-SCALE ENGINE STATE
+---------------------------------------------------------------------------- */
+const state = {
+  mode: 'home', // home | play | evo | pause | result | builder
+  campaignLevel: 1,
+  isCustomRun: false,
+  difficulty: 1.0,
+  vesselId: 'globe',
+  worldScale: 32,
+  waterPct: 82,
+  waterY: 60,
+  hasTide: false,
+  hasHeat: false,
+  hasLid: true,
+  lightingMode: 'day',
+  terrain: { mound: 0.45, slope: 0.25, ripples: 0.45, seed: 1.4 },
+  layers: [],
+  decorObjects: [],
+  sandBoulders: [],
+  waterDomes: [],
+  bloomHotspots: [],
+
+  hudCollapsed: window.innerWidth < 540,
+  runTime: 0,
+  tidePhase: 0,
+  stats: { eaten: 0, predatorsEaten: 0, maxAltPct: 0 },
+
+  camYaw: 0,
+  camPitch: 0.3,
+  camZoomMult: 1.0,
+  builderYaw: 0.5,
+  builderPitch: 0.34,
+  builderDist: 360,
+
+  player: {
+    pos: new THREE.Vector3(),
+    vel: new THREE.Vector3(),
+    yaw: 0,
+    hp: 100,
+    maxHp: 100,
+    energy: 100,
+    biomass: 12,
+    breachThreshold: 950,
+    visualScale: 0.14,
+    stage: 1,
+    dna: { red: 1, teal: 1, purple: 1 },
+    mutationPoints: 1,
+    weapon: 'jaws',
+    locomotion: 'swimmer',
+    attackCooldown: 0,
+    specialCooldown: 0,
+    attackAnimTimer: 0,
+    invulnTimer: 2.0,
+    frenzyCount: 0,
+    frenzyTimer: 0,
+    lastGlassWarnTime: 0,
+  },
+
+  glassHp: 1000,
+  glassMaxHp: 1000,
+  isShattered: false,
+  screenShake: 0,
+
+  planktonCloud: [],
+  nutrients: [],
+  creatures: [],
+  particles: [],
+  cracks: [],
+
+  builder: {
+    tab: 'flora',
+    selectedId: 'echeveria',
+    watchMode: false,
+  },
+};
+
+function getActiveVesselWorldMetrics() {
+  const raw = BASE_VESSEL_SHAPES.find(v => v.id === state.vesselId) || BASE_VESSEL_SHAPES[0];
+  const S = state.worldScale;
+  return {
+    id: raw.id,
+    name: raw.name,
+    bottomY: raw.bottomY * S,
+    topY: raw.topY * S,
+    lidY: raw.lidY * S,
+    lidRadius: raw.lidRadius * S,
+    hasGlassKnob: !!raw.hasGlassKnob,
+    isFaceted: !!raw.isFaceted,
+    segments: raw.segments || 56,
+    getRadiusAtY(worldY) { return raw.baseUnitRadius(worldY / S) * S; },
+  };
+}
+
+/* ----------------------------------------------------------------------------
+   5. THREE.JS SCENE & PROCEDURAL TEXTURES
+---------------------------------------------------------------------------- */
+const viewportEl = document.getElementById('viewport');
 const joyCanvas = document.getElementById('joystickOverlay');
 const jctx = joyCanvas.getContext('2d');
 
@@ -497,34 +465,141 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
-viewport.appendChild(renderer.domElement);
+renderer.toneMappingExposure = 1.15;
+viewportEl.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x051418);
-scene.fog = new THREE.FogExp2(0x071d22, 0.0115);
+scene.background = new THREE.Color(0x07131e);
+scene.fog = new THREE.FogExp2(0x07131e, 0.036);
 
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 220);
-camera.position.set(0, 20, 48);
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.01, 2400);
+camera.position.set(0, 80, 320);
 
-// Global lights
-const hemiLight = new THREE.HemisphereLight(0xbefae5, 0x0b221e, 1.05);
-scene.add(hemiLight);
+function createEnvTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.28, '#bae6fd');
+  grad.addColorStop(0.6, '#334155');
+  grad.addColorStop(1, '#04070f');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 128);
+  g.fillStyle = '#ffffff';
+  g.fillRect(28, 12, 52, 55);
+  g.fillRect(164, 15, 58, 48);
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
+}
+const envTexture = createEnvTexture();
+scene.environment = envTexture;
 
-const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.55);
-sunLight.position.set(14, 62, 18);
-scene.add(sunLight);
+const texCache = {};
+function createSubstrateTexture(style, baseHex, topHex) {
+  const key = `${style}_${baseHex}`;
+  if (texCache[key]) return texCache[key];
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = baseHex;
+  g.fillRect(0, 0, 512, 512);
+  const count = style === 'pebbles' ? 850 : 2800;
+  for (let i = 0; i < count; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512;
+    const r = style === 'pebbles' ? (3 + Math.random() * 7) : (1 + Math.random() * 3.2);
+    g.fillStyle = Math.random() > 0.45 ? topHex : 'rgba(0,0,0,0.3)';
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 16);
+  texCache[key] = tex;
+  return tex;
+}
 
-const rimLight = new THREE.PointLight(0x38bdf8, 1.4, 90);
-rimLight.position.set(-18, 22, -16);
-scene.add(rimLight);
+const ambientLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.88);
+scene.add(ambientLight);
+const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
+dirLight.position.set(180, 340, 200);
+scene.add(dirLight);
+const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+fillLight.position.set(-220, 120, -180);
+scene.add(fillLight);
+const growSpotLight = new THREE.SpotLight(0xe879f9, 0, 750, Math.PI * 0.35, 0.5, 1.2);
+growSpotLight.position.set(0, 320, 0);
+scene.add(growSpotLight);
 
-const worldGroup = new THREE.Group();
-scene.add(worldGroup);
+const glassMaterial = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.05,
+  reflectivity: 0.95, envMap: envTexture, envMapIntensity: 1.7, clearcoat: 1.0,
+  side: THREE.DoubleSide, depthWrite: false,
+});
+const waterDropMaterial = new THREE.MeshPhysicalMaterial({
+  color: 0xe0f2fe, transparent: true, opacity: 0.52, roughness: 0.02, reflectivity: 1.0,
+  envMap: envTexture, envMapIntensity: 2.0, clearcoat: 1.0,
+});
+const corkMaterial = new THREE.MeshStandardMaterial({
+  color: 0xb5835a, roughness: 0.88, bumpMap: createSubstrateTexture('grit', '#8c6239', '#c9976b'), bumpScale: 0.25,
+});
+const brassMaterial = new THREE.MeshStandardMaterial({
+  color: 0xd4af37, roughness: 0.26, metalness: 0.88, envMap: envTexture,
+});
+
+const pedestalGroup = new THREE.Group();
+const substrateGroup = new THREE.Group();
+const microBiomeGroup = new THREE.Group();
+const bloomHotspotGroup = new THREE.Group();
+const decorGroup = new THREE.Group();
+const nutrientGroup = new THREE.Group();
+const creatureGroup = new THREE.Group();
+const fxGroup = new THREE.Group();
+const crackGroup = new THREE.Group();
+const vesselGroup = new THREE.Group();
+scene.add(pedestalGroup, substrateGroup, microBiomeGroup, bloomHotspotGroup, decorGroup, nutrientGroup, creatureGroup, fxGroup, crackGroup, vesselGroup);
+
+let corkLidMesh = null;
+let waterSurfaceMesh = null;
+
+// High-density Instanced Plankton Cloud (420 motes)
+const PLANKTON_COUNT = 420;
+const planktonDummy = new THREE.Object3D();
+const planktonGeo = new THREE.IcosahedronGeometry(1.0, 1);
+planktonGeo.scale(1.25, 0.85, 1.0);
+const planktonInstancedMesh = new THREE.InstancedMesh(
+  planktonGeo,
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 }),
+  PLANKTON_COUNT
+);
+planktonInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(planktonInstancedMesh);
+
+// Floating Tyndall Microscopic Bokeh Motes
+const tyndallGeo = new THREE.BufferGeometry();
+const tPos = new Float32Array(360 * 3);
+for (let i = 0; i < 360; i++) {
+  tPos[i * 3] = (Math.random() - 0.5) * 18;
+  tPos[i * 3 + 1] = (Math.random() - 0.5) * 10;
+  tPos[i * 3 + 2] = (Math.random() - 0.5) * 18;
+}
+tyndallGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+const tyndallMotesMesh = new THREE.Points(tyndallGeo, new THREE.PointsMaterial({ color: 0x99f6e4, size: 0.08, transparent: true, opacity: 0.6 }));
+scene.add(tyndallMotesMesh);
+
+// Player Organism Container
+const playerGroup = new THREE.Group();
+const playerWeaponGroup = new THREE.Group();
+const playerLocoGroup = new THREE.Group();
+const playerPointLight = new THREE.PointLight(0x2dd4bf, 1.4, 18);
+playerPointLight.position.set(0, 0.4, 0);
+playerGroup.add(playerWeaponGroup, playerLocoGroup, playerPointLight);
+scene.add(playerGroup);
+let playerCoreMesh = null;
 
 function handleResize() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
@@ -534,754 +609,1224 @@ function handleResize() {
 window.addEventListener('resize', handleResize);
 handleResize();
 
-/* ============================================================================
-   GAME STATE
-============================================================================ */
-const game = {
-  mode: 'home', // home | play | evo | pause | result | builder
-  level: null,
-  isCustomRun: false,
-  time: 0,
-  runTime: 0,
-  tidePhase: 0,
-  waterY: 36,
-  eventTimer: 16,
-  shake: 0,
-  camYaw: 0,
-  camPitch: 0.28,
-  camDist: 14,
-  builderYaw: 0.5,
-  builderPitch: 0.34,
-  builderDist: 56,
-  player: null,
-  creatures: [],
-  foods: [],
-  particles: [],
-  hazards: [],
-  vents: [],
-  platforms: [],
-  seal: { x: 0, y: TANK_H - 1.2, z: 0, hp: 100, maxHp: 100, mesh: null, hitFlash: 0 },
-  waterMesh: null,
-  stats: { eaten: 0, predatorsEaten: 0, peakStage: 1, maxAlt: 0 },
-  announcedApex: false,
-  lastZone: 'low',
-  builder: {
-    tab: 'flora',
-    selectedTool: 's_ledge',
-    layer: 'low',
-    watchMode: false,
-    simEntities: [],
-  },
-};
-
-/* ============================================================================
-   3D VESSEL BOUNDARY CLAMPING
-============================================================================ */
-function maxRadiusAtY(vessel, y) {
-  if (vessel === 'dome') {
-    if (y > TANK_H * 0.42) {
-      const ny = (y - TANK_H * 0.42) / (TANK_H * 0.58);
-      return Math.max(5.5, TANK_R * Math.sqrt(Math.max(0.06, 1 - ny * ny)));
-    }
-    return TANK_R;
-  }
-  if (vessel === 'jar') {
-    if (y > TANK_H - 9) {
-      const t = (y - (TANK_H - 9)) / 9;
-      return TANK_R - t * 8.5;
-    }
-    return TANK_R;
-  }
-  return TANK_R;
+/* ----------------------------------------------------------------------------
+   6. PROCEDURAL 3D PLAYER ORGANISM (2-AXIS MORPHING)
+---------------------------------------------------------------------------- */
+function getDominantDnaColor() {
+  const { red, teal, purple } = state.player.dna;
+  if (red >= teal && red >= purple) return { primary: 0xf43f5e, secondary: 0x9f1239, emissive: 0x881337, light: 0xfb7185 };
+  if (purple >= red && purple >= teal) return { primary: 0xa855f7, secondary: 0x6b21a8, emissive: 0x581c87, light: 0xc084fc };
+  return { primary: 0x14b8a6, secondary: 0x115e59, emissive: 0x0f766e, light: 0x2dd4bf };
 }
 
-function clamp3DToVessel(vessel, pos, r) {
-  pos.y = Math.max(r + 0.6, Math.min(TANK_H - r - 1.2, pos.y));
-  if (vessel === 'vivarium') {
-    const lim = TANK_R - r - 1.0;
-    pos.x = Math.max(-lim, Math.min(lim, pos.x));
-    pos.z = Math.max(-lim, Math.min(lim, pos.z));
+function rebuildPlayerOrganismMesh() {
+  if (playerCoreMesh) playerGroup.remove(playerCoreMesh);
+  while (playerWeaponGroup.children.length > 0) playerWeaponGroup.remove(playerWeaponGroup.children[0]);
+  while (playerLocoGroup.children.length > 0) playerLocoGroup.remove(playerLocoGroup.children[0]);
+
+  const pal = getDominantDnaColor();
+  playerPointLight.color.setHex(pal.light);
+
+  const bodyMat = new THREE.MeshPhysicalMaterial({
+    color: pal.primary, emissive: pal.emissive, emissiveIntensity: 0.48,
+    roughness: 0.22, metalness: 0.1, clearcoat: 0.9,
+    transparent: state.player.stage === 1, opacity: state.player.stage === 1 ? 0.85 : 1.0,
+  });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: pal.secondary, emissive: pal.primary, emissiveIntensity: 0.26, roughness: 0.35,
+  });
+
+  playerCoreMesh = new THREE.Group();
+  const headGeo = new THREE.SphereGeometry(0.36, 22, 18);
+  headGeo.scale(1.0, 0.82, 1.35);
+  playerCoreMesh.add(new THREE.Mesh(headGeo, bodyMat));
+
+  if (state.player.stage === 1) {
+    playerCoreMesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a })));
+  }
+
+  const segCount = state.player.stage + 1;
+  for (let s = 1; s < segCount; s++) {
+    const sr = Math.max(0.14, 0.32 - s * 0.052);
+    const sg = new THREE.SphereGeometry(sr, 16, 12);
+    sg.scale(0.95, 0.78, 1.15);
+    const sm = new THREE.Mesh(sg, s % 2 === 0 ? bodyMat : accentMat);
+    sm.position.set(0, -s * 0.03, -0.32 * s);
+    playerCoreMesh.add(sm);
+  }
+
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const pupMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+  [-1, 1].forEach(side => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), eyeMat);
+    eye.position.set(side * 0.22, 0.12, 0.34);
+    const pup = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), pupMat);
+    pup.position.set(side * 0.24, 0.12, 0.40);
+    playerCoreMesh.add(eye, pup);
+  });
+  playerGroup.add(playerCoreMesh);
+
+  // Weapon Anatomy
+  if (state.player.weapon === 'jaws') {
+    const jawMat = new THREE.MeshStandardMaterial({ color: 0xffe4e6, emissive: 0x9f1239, emissiveIntensity: 0.25, roughness: 0.2, metalness: 0.3 });
+    [-1, 1].forEach(side => {
+      const piv = new THREE.Group();
+      piv.position.set(side * 0.18, -0.04, 0.42);
+      piv.userData = { side, type: 'mandible' };
+      const pg = new THREE.ConeGeometry(0.09, 0.48, 8);
+      pg.rotateX(Math.PI * 0.48); pg.translate(0, 0, 0.22);
+      piv.add(new THREE.Mesh(pg, jawMat));
+      playerWeaponGroup.add(piv);
+    });
+    for (let i = 0; i < 3; i++) {
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.26, 6), jawMat);
+      sp.position.set(0, 0.32 - i * 0.04, 0.05 - i * 0.28);
+      sp.rotation.x = -0.35;
+      playerWeaponGroup.add(sp);
+    }
+  } else if (state.player.weapon === 'tentacles') {
+    const tMat = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0f766e, emissiveIntensity: 0.4, roughness: 0.3 });
+    const tipMat = new THREE.MeshBasicMaterial({ color: 0xa7f3d0 });
+    for (let t = 0; t < 6; t++) {
+      const ang = (t / 6) * Math.PI * 2;
+      const root = new THREE.Group();
+      root.position.set(Math.cos(ang) * 0.22, Math.sin(ang) * 0.16 - 0.04, 0.40);
+      root.userData = { index: t, type: 'tentacle' };
+      for (let seg = 0; seg < 5; seg++) {
+        const sr = 0.065 * (1 - seg * 0.15);
+        const sm = new THREE.Mesh(new THREE.SphereGeometry(sr, 7, 7), seg === 4 ? tipMat : tMat);
+        sm.scale.set(1, 1, 1.8);
+        sm.position.z = seg * 0.14;
+        root.add(sm);
+      }
+      playerWeaponGroup.add(root);
+    }
   } else {
-    const lim = maxRadiusAtY(vessel, pos.y) - r - 1.0;
-    const d = Math.hypot(pos.x, pos.z);
-    if (d > lim && d > 0.001) {
-      pos.x = (pos.x / d) * lim;
-      pos.z = (pos.z / d) * lim;
+    const psiMat = new THREE.MeshPhysicalMaterial({ color: 0xd8b4fe, emissive: 0x9333ea, emissiveIntensity: 0.9, roughness: 0.1, transparent: true, opacity: 0.92 });
+    const eye3 = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 1), psiMat);
+    eye3.position.set(0, 0.22, 0.42);
+    eye3.userData = { type: 'psiCore' };
+    playerWeaponGroup.add(eye3);
+    const crown = new THREE.Group();
+    crown.position.set(0, 0.36, 0.1);
+    crown.userData = { type: 'psiCrown' };
+    for (let c = 0; c < 5; c++) {
+      const a = (c / 5) * Math.PI * 2;
+      const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), psiMat);
+      sh.scale.set(0.7, 1.8, 0.7);
+      sh.position.set(Math.cos(a) * 0.38, Math.sin(a * 2) * 0.05, Math.sin(a) * 0.38);
+      crown.add(sh);
     }
+    playerWeaponGroup.add(crown);
+  }
+
+  // Locomotion Anatomy
+  if (state.player.locomotion === 'swimmer') {
+    const fMat = new THREE.MeshPhysicalMaterial({ color: pal.light, emissive: pal.emissive, emissiveIntensity: 0.35, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
+    [-1, 1].forEach(side => {
+      const fg = new THREE.SphereGeometry(0.28, 10, 8);
+      fg.scale(1.3, 0.08, 0.65);
+      const fm = new THREE.Mesh(fg, fMat);
+      fm.position.set(side * 0.38, -0.04, -0.05);
+      fm.userData = { side, type: 'swimFin' };
+      playerLocoGroup.add(fm);
+    });
+    const tg = new THREE.ConeGeometry(0.24, 0.68, 10);
+    tg.scale(0.25, 1.0, 1.0); tg.rotateX(-Math.PI / 2);
+    const tm = new THREE.Mesh(tg, fMat);
+    tm.position.set(0, 0, -0.32 * segCount - 0.18);
+    tm.userData = { type: 'tailFin' };
+    playerLocoGroup.add(tm);
+  } else if (state.player.locomotion === 'walker') {
+    const lMat = new THREE.MeshStandardMaterial({ color: pal.secondary, roughness: 0.4, metalness: 0.2 });
+    for (let pair = 0; pair < 3; pair++) {
+      [-1, 1].forEach(side => {
+        const lg = new THREE.Group();
+        lg.position.set(side * 0.28, -0.1, 0.12 - pair * 0.26);
+        lg.userData = { side, pair, type: 'walkerLeg' };
+        const fem = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.34, 7), lMat);
+        fem.position.set(side * 0.14, 0.06, 0); fem.rotation.z = -side * 1.1;
+        const tib = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.42, 7), lMat);
+        tib.position.set(side * 0.32, -0.14, 0); tib.rotation.z = side * 2.75;
+        lg.add(fem, tib);
+        playerLocoGroup.add(lg);
+      });
+    }
+  } else {
+    const wMat = new THREE.MeshPhysicalMaterial({ color: 0xe0e7ff, emissive: pal.primary, emissiveIntensity: 0.45, transparent: true, opacity: 0.68, roughness: 0.1, side: THREE.DoubleSide });
+    [-1, 1].forEach(side => {
+      const w1 = new THREE.Group();
+      w1.position.set(side * 0.22, 0.18, 0.05);
+      w1.userData = { side, wingIdx: 0, type: 'flyWing' };
+      const g1 = new THREE.SphereGeometry(0.45, 10, 8);
+      g1.scale(1.4, 0.04, 0.55); g1.translate(side * 0.48, 0, -0.1);
+      w1.add(new THREE.Mesh(g1, wMat));
+      playerLocoGroup.add(w1);
+      const w2 = new THREE.Group();
+      w2.position.set(side * 0.2, 0.14, -0.18);
+      w2.userData = { side, wingIdx: 1, type: 'flyWing' };
+      const g2 = new THREE.SphereGeometry(0.32, 9, 7);
+      g2.scale(1.2, 0.04, 0.5); g2.translate(side * 0.34, 0, -0.12);
+      w2.add(new THREE.Mesh(g2, wMat));
+      playerLocoGroup.add(w2);
+    });
+  }
+
+  updatePlayerScaleAndEpoch(true);
+  updateActionButtonsUI();
+}
+
+/* ----------------------------------------------------------------------------
+   7. EXPONENTIAL 4-EPOCH SCALING (12 μm -> 20 cm)
+---------------------------------------------------------------------------- */
+function computeVisualScale(biomass, maxBio) {
+  const prog = Math.min(1.22, Math.max(0, (biomass - 10) / (maxBio - 10)));
+  return 0.14 * Math.pow(125, prog);
+}
+
+function formatRealPhysicalSize(visualScale) {
+  const t = Math.max(0, Math.min(1, Math.log(visualScale / 0.14) / Math.log(125)));
+  const um = 12 * Math.pow(16500, t);
+  if (um < 250) return { sizeStr: `${um.toFixed(1)} μm`, compStr: '🔬 Sand grains are boulders', pct: t * 100 };
+  if (um < 1000) return { sizeStr: `${Math.round(um)} μm`, compStr: '🦠 Tardigrade scale · Climb ridges', pct: t * 100 };
+  if (um < 12000) return { sizeStr: `${(um / 1000).toFixed(2)} mm`, compStr: '🕷️ Spider scale · Moss is a forest', pct: t * 100 };
+  if (um < 45000) return { sizeStr: `${(um / 10000).toFixed(2)} cm`, compStr: '🪲 Beetle scale · Devouring flora', pct: t * 100 };
+  return { sizeStr: `${(um / 10000).toFixed(1)} cm`, compStr: '🐉 Apex Titan · SHATTER THE GLASS!', pct: 100 };
+}
+
+function updatePlayerScaleAndEpoch(skipRebuild = false) {
+  const p = state.player;
+  const prog = Math.min(1.0, p.biomass / p.breachThreshold);
+
+  let newStage = 1;
+  if (prog >= 0.78) newStage = 4;
+  else if (prog >= 0.42) newStage = 3;
+  else if (prog >= 0.15) newStage = 2;
+
+  if (newStage > p.stage) {
+    p.stage = newStage;
+    p.mutationPoints++;
+    p.maxHp = 100 + (newStage - 1) * 35;
+    p.hp = Math.min(p.maxHp, p.hp + 40);
+    sfx.playEvolve();
+
+    const msgs = [
+      '', '',
+      '🧬 EPOCH II: Micro-Fauna! Former stalkers are shrinking — tap 🧬 to morph!',
+      '🧬 EPOCH III: Macro-Predator! Devour giant plants & start fracturing the glass!',
+      '💥 EPOCH IV: APEX TITAN! Shatter the glass wall or crown lid to ESCAPE!'
+    ];
+    showToast(msgs[newStage], 'purple');
+    populateEcosystemForCurrentScale();
+
+    if (!skipRebuild) {
+      rebuildPlayerOrganismMesh();
+      if (state.mode === 'play') openEvolutionModal();
+      return;
+    }
+  }
+
+  p.visualScale = computeVisualScale(p.biomass, p.breachThreshold);
+  playerGroup.scale.setScalar(p.visualScale);
+  playerPointLight.distance = Math.max(8, p.visualScale * 14);
+
+  const vig = document.getElementById('microscopeVignette');
+  if (vig) {
+    vig.style.opacity = state.mode === 'play'
+      ? String(p.stage === 1 ? 0.92 : (p.stage === 2 ? 0.5 : (p.stage === 3 ? 0.18 : 0)))
+      : '0';
   }
 }
 
-/* ============================================================================
-   PROCEDURAL 3D ORGANISM BUILDER (ARTICULATED MESHES!)
-============================================================================ */
-const sharedSphereGeo = new THREE.SphereGeometry(1, 18, 14);
-const sharedConeGeo = new THREE.ConeGeometry(0.45, 1.3, 10);
-const sharedRingGeo = new THREE.RingGeometry(1.18, 1.36, 28);
-sharedRingGeo.rotateX(-Math.PI / 2);
-
-function buildOrganismMesh(ent, isPlayer = false) {
-  const root = new THREE.Group();
-  const r = ent.r;
-  const col = new THREE.Color(ent.hex || ent.color || 0x5eead4);
-  const m = ent.morph || {};
-
-  const isCell = (isPlayer && ent.stage === 1) || (!isPlayer && ent.tier === 1);
-
-  // Main Body
-  const bodyMat = isCell
-    ? new THREE.MeshPhysicalMaterial({
-        color: col,
-        emissive: col,
-        emissiveIntensity: 0.25,
-        roughness: 0.15,
-        metalness: 0.05,
-        transparent: true,
-        opacity: 0.72,
-      })
-    : new THREE.MeshStandardMaterial({
-        color: col,
-        emissive: col,
-        emissiveIntensity: m.glow ? 0.35 : 0.14,
-        roughness: m.shell ? 0.28 : 0.38,
-        metalness: m.shell ? 0.35 : 0.08,
-      });
-
-  const body = new THREE.Mesh(sharedSphereGeo, bodyMat);
-  body.scale.set(r * 0.88, r * 0.78, r * 1.16);
-  root.add(body);
-
-  // Cell Nucleus & Organelles for Stage 1 / Tier 1
-  if (isCell) {
-    const nucMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
-    const nuc = new THREE.Mesh(sharedSphereGeo, nucMat);
-    nuc.scale.setScalar(r * 0.36);
-    root.add(nuc);
+/* ----------------------------------------------------------------------------
+   8. 3D GLASS VESSEL, VOLUMETRIC SUBSTRATES, WATER SURFACE & MICRO LANDMARKS
+---------------------------------------------------------------------------- */
+function clearGroup(grp) {
+  while (grp.children.length > 0) {
+    const c = grp.children[0];
+    if (c.geometry) c.geometry.dispose();
+    grp.remove(c);
   }
+}
 
-  // Animated Parts Registry
-  const anim = { tails: [], fins: [], legs: [], wings: [], mandibles: [], ring: null, shield: null };
+function getTerrainOffsetAtXZ(wx, wz, phase = 0) {
+  const S = state.worldScale;
+  const nx = wx / S, nz = wz / S;
+  const r2 = nx * nx + nz * nz;
+  const macroMound = state.terrain.mound * Math.exp(-r2 * 0.12) * S;
+  const macroSlope = -nz * state.terrain.slope * 0.25 * S;
+  const mesoWaves = Math.sin(nx * 2.2 + state.terrain.seed + phase) * Math.cos(nz * 2.2 - state.terrain.seed) * state.terrain.ripples * 0.38 * S;
+  const microFurrows = (Math.sin(wx * 0.42 + state.terrain.seed) * Math.cos(wz * 0.42) * 0.85) + (Math.sin(wx * 1.15 - wz * 0.9) * 0.24);
+  return macroMound + macroSlope + mesoWaves + microFurrows;
+}
 
-  // Articulated 3D Tail / Flagellum (extends along -Z)
-  if (m.tail || isCell) {
-    const count = m.tail === 'long' ? 5 : 4;
-    const tailMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.4, emissive: col, emissiveIntensity: 0.15 });
-    for (let i = 0; i < count; i++) {
-      const seg = new THREE.Mesh(sharedSphereGeo, tailMat);
-      const sr = r * (0.42 - i * 0.075);
-      seg.scale.set(sr * 0.85, sr * 0.85, sr * 1.35);
-      seg.position.set(0, 0, -r * (1.05 + i * 0.56));
-      root.add(seg);
-      anim.tails.push(seg);
-    }
+function getTopSurfaceYAtXZ(wx, wz) {
+  const def = getActiveVesselWorldMetrics();
+  const S = state.worldScale;
+  const totalThick = state.layers.reduce((a, l) => a + l.thickness * S, 0);
+  if (state.layers.length === 0) return def.bottomY + 0.2 * S;
+  return def.bottomY + totalThick + getTerrainOffsetAtXZ(wx, wz, 0);
+}
+
+function computeBaseWaterY() {
+  const def = getActiveVesselWorldMetrics();
+  const floorBase = getTopSurfaceYAtXZ(0, 0);
+  const airSpan = Math.max(10, def.topY - floorBase);
+  return floorBase + (state.waterPct / 100) * airSpan;
+}
+
+function rebuildVesselMesh() {
+  clearGroup(vesselGroup);
+  clearGroup(crackGroup);
+  clearGroup(pedestalGroup);
+  state.cracks = [];
+  corkLidMesh = null;
+  waterSurfaceMesh = null;
+
+  const def = getActiveVesselWorldMetrics();
+  const S = state.worldScale;
+  const pts = [];
+  for (let i = 0; i <= 44; i++) {
+    const y = def.bottomY + (i / 44) * (def.topY - def.bottomY);
+    pts.push(new THREE.Vector2(def.getRadiusAtY(y), y));
   }
+  const segs = def.isFaceted ? def.segments : 56;
+  const latheGeo = new THREE.LatheGeometry(pts, segs);
+  latheGeo.computeVertexNormals();
+  const glassMesh = new THREE.Mesh(latheGeo, glassMaterial);
+  glassMesh.renderOrder = 3;
+  glassMesh.name = 'mainGlassWall';
+  vesselGroup.add(glassMesh);
 
-  // Segmented Body Trailing Segments
-  if (m.segments && m.segments > 0) {
-    const segMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 });
-    for (let s = 1; s <= m.segments; s++) {
-      const seg = new THREE.Mesh(sharedSphereGeo, segMat);
-      const sr = r * (0.76 - s * 0.12);
-      seg.scale.set(sr, sr * 0.82, sr);
-      seg.position.set(0, 0, -r * (0.85 * s));
-      root.add(seg);
-      anim.tails.push(seg);
-    }
+  if (def.lidRadius > 0) {
+    const lipGeo = new THREE.TorusGeometry(def.lidRadius, 0.08 * S, 12, segs);
+    lipGeo.rotateX(Math.PI / 2);
+    const lip = new THREE.Mesh(lipGeo, glassMaterial);
+    lip.position.y = def.topY;
+    vesselGroup.add(lip);
   }
-
-  // Lateral Fins
-  if (m.fins) {
-    const finMat = new THREE.MeshStandardMaterial({
-      color: col, emissive: col, emissiveIntensity: 0.2,
-      transparent: true, opacity: 0.78, side: THREE.DoubleSide,
+  if (def.hasGlassKnob) {
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.45 * S, 20, 16), glassMaterial);
+    knob.position.y = def.topY + 0.35 * S;
+    vesselGroup.add(knob);
+  }
+  if (def.isFaceted) {
+    [def.bottomY, -1.5 * S, 1.6 * S, def.topY].forEach(ky => {
+      const rg = new THREE.TorusGeometry(def.getRadiusAtY(ky), 0.055 * S, 8, def.segments);
+      rg.rotateX(Math.PI / 2);
+      const rm = new THREE.Mesh(rg, brassMaterial);
+      rm.position.y = ky;
+      vesselGroup.add(rm);
     });
-    for (const s of [-1, 1]) {
-      const fin = new THREE.Mesh(sharedSphereGeo, finMat);
-      fin.scale.set(r * 0.72, r * 0.12, r * 0.46);
-      fin.position.set(s * r * 0.92, 0, -r * 0.05);
-      root.add(fin);
-      anim.fins.push({ mesh: fin, side: s });
-    }
+  }
+  if (state.hasLid && def.lidRadius > 0) {
+    const corkGeo = new THREE.CylinderGeometry(def.lidRadius * 1.04, def.lidRadius * 0.88, 0.7 * S, segs);
+    corkLidMesh = new THREE.Mesh(corkGeo, corkMaterial);
+    corkLidMesh.position.y = def.lidY + 0.05 * S;
+    vesselGroup.add(corkLidMesh);
   }
 
-  // Iridescent 3D Glider Wings (Stage 4/5!)
-  if (m.wings) {
-    const wingMat = new THREE.MeshStandardMaterial({
-      color: col, emissive: col, emissiveIntensity: 0.35,
-      transparent: true, opacity: 0.65, side: THREE.DoubleSide,
+  // Walnut & Brass Pedestal
+  const woodMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.2 * S, 4.5 * S, 0.55 * S, 56),
+    new THREE.MeshStandardMaterial({ color: 0x3b2313, roughness: 0.65 })
+  );
+  woodMesh.position.y = def.bottomY - 0.28 * S;
+  pedestalGroup.add(woodMesh);
+  const brassRingGeo = new THREE.TorusGeometry(4.32 * S, 0.05 * S, 12, 56);
+  brassRingGeo.rotateX(Math.PI / 2);
+  const brassRing = new THREE.Mesh(brassRingGeo, brassMaterial);
+  brassRing.position.y = def.bottomY - 0.28 * S;
+  pedestalGroup.add(brassRing);
+
+  rebuildWaterSurface();
+}
+
+function rebuildWaterSurface() {
+  if (waterSurfaceMesh) {
+    vesselGroup.remove(waterSurfaceMesh);
+    waterSurfaceMesh.geometry.dispose();
+    waterSurfaceMesh = null;
+  }
+  state.waterY = computeBaseWaterY();
+  if (state.waterPct <= 4) return;
+  const def = getActiveVesselWorldMetrics();
+  const r = Math.max(4, def.getRadiusAtY(state.waterY) - 0.8);
+  const wGeo = new THREE.CircleGeometry(r, def.isFaceted ? def.segments : 48);
+  wGeo.rotateX(-Math.PI / 2);
+  const wMat = new THREE.MeshPhysicalMaterial({
+    color: state.lightingMode === 'night' ? 0x1e3a8a : 0x0ea5e9,
+    emissive: state.lightingMode === 'night' ? 0x1e1b4b : 0x0369a1,
+    emissiveIntensity: 0.25,
+    transparent: true,
+    opacity: 0.26,
+    roughness: 0.08,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  waterSurfaceMesh = new THREE.Mesh(wGeo, wMat);
+  waterSurfaceMesh.position.y = state.waterY;
+  waterSurfaceMesh.renderOrder = 2;
+  vesselGroup.add(waterSurfaceMesh);
+}
+
+function rebuildSubstrateMeshes() {
+  clearGroup(substrateGroup);
+  const def = getActiveVesselWorldMetrics();
+  const S = state.worldScale;
+  const segs = def.isFaceted ? def.segments : 64;
+  let curY = def.bottomY + 0.04 * S;
+
+  state.layers.forEach((layer, idx) => {
+    const h = layer.thickness * S;
+    const nextY = curY + h;
+    const isTop = idx === state.layers.length - 1;
+    const rBot = Math.max(2, def.getRadiusAtY(curY) - 0.08 * S);
+    const rTop = Math.max(2, def.getRadiusAtY(nextY) - 0.08 * S);
+
+    const geo = new THREE.CylinderGeometry(rTop, rBot, h, segs, 10, false);
+    geo.translate(0, curY + h / 2, 0);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i), vz = pos.getZ(i);
+      let vy = pos.getY(i);
+      const t = (vy - curY) / h;
+      if (t > 0.1 || idx > 0) {
+        vy = Math.max(def.bottomY + 0.05 * S, vy + getTerrainOffsetAtXZ(vx, vz, idx * 0.5) * (isTop ? t : t * 0.5));
+      }
+      const maxR = Math.max(1.5, def.getRadiusAtY(vy) - 0.09 * S);
+      const d = Math.hypot(vx, vz);
+      if (d > maxR) {
+        pos.setX(i, (vx / d) * maxR);
+        pos.setZ(i, (vz / d) * maxR);
+      }
+      pos.setY(i, vy);
+    }
+    geo.computeVertexNormals();
+    const tex = createSubstrateTexture(layer.style, layer.color, layer.topColor);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 0.35, roughness: 0.9 }));
+    substrateGroup.add(mesh);
+    curY = nextY;
+  });
+
+  state.decorObjects.forEach(d => {
+    d.mesh.position.set(d.x, getTopSurfaceYAtXZ(d.x, d.z) - 0.25, d.z);
+  });
+
+  rebuildWaterSurface();
+  rebuildMicroLandmarks();
+}
+
+function rebuildMicroLandmarks() {
+  clearGroup(microBiomeGroup);
+  clearGroup(bloomHotspotGroup);
+  state.sandBoulders = [];
+  state.waterDomes = [];
+  state.bloomHotspots = [];
+
+  const def = getActiveVesselWorldMetrics();
+  const maxSpreadR = Math.max(25, def.getRadiusAtY(getTopSurfaceYAtXZ(0, 0)) * 0.84);
+  const dummy = new THREE.Object3D();
+
+  // 1. 480 Sand Boulders (huge cliffs in Epoch I!)
+  const bCount = 480;
+  const bInst = new THREE.InstancedMesh(
+    new THREE.DodecahedronGeometry(1.0, 1),
+    new THREE.MeshStandardMaterial({ color: 0xd6b88c, roughness: 0.82, flatShading: true }),
+    bCount
+  );
+  for (let i = 0; i < bCount; i++) {
+    const r = i < 150 ? Math.pow(Math.random(), 1.6) * 34 : Math.sqrt(Math.random()) * maxSpreadR;
+    const a = Math.random() * Math.PI * 2;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.hypot(x, z) < 5.0) { dummy.scale.setScalar(0.0001); dummy.updateMatrix(); bInst.setMatrixAt(i, dummy.matrix); continue; }
+    const rad = 0.45 + Math.random() * 1.4;
+    const y = getTopSurfaceYAtXZ(x, z) + rad * 0.45;
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    dummy.scale.set(rad * 1.15, rad * 0.85, rad);
+    dummy.updateMatrix();
+    bInst.setMatrixAt(i, dummy.matrix);
+    state.sandBoulders.push({ x, y, z, radius: rad });
+  }
+  bInst.instanceMatrix.needsUpdate = true;
+  microBiomeGroup.add(bInst);
+
+  // 2. 800 Moss Filament Redwoods
+  const mCount = 800;
+  const mGeo = new THREE.ConeGeometry(0.18, 1.0, 5);
+  mGeo.translate(0, 0.5, 0);
+  const mInst = new THREE.InstancedMesh(mGeo, new THREE.MeshStandardMaterial({ color: 0x4d7c0f, emissive: 0x1a2e05, emissiveIntensity: 0.25, roughness: 0.78 }), mCount);
+  for (let i = 0; i < mCount; i++) {
+    const r = i < 220 ? Math.random() * 38 : Math.sqrt(Math.random()) * maxSpreadR;
+    const a = Math.random() * Math.PI * 2;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const y = getTopSurfaceYAtXZ(x, z) - 0.1;
+    const h = 2.2 + Math.random() * 4.8;
+    dummy.position.set(x, y, z);
+    dummy.rotation.set((Math.random() - 0.5) * 0.35, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.35);
+    dummy.scale.set(1 + Math.random() * 0.7, h, 1 + Math.random() * 0.7);
+    dummy.updateMatrix();
+    mInst.setMatrixAt(i, dummy.matrix);
+  }
+  mInst.instanceMatrix.needsUpdate = true;
+  microBiomeGroup.add(mInst);
+
+  // 3. 24 Refractive Water Droplet Domes
+  const dGeo = new THREE.SphereGeometry(1.0, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  for (let d = 0; d < 24; d++) {
+    const r = d < 7 ? 7 + Math.random() * 25 : 16 + Math.random() * (maxSpreadR * 0.8);
+    const a = (d / 24) * Math.PI * 2 + Math.random() * 0.3;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const rad = 2.2 + Math.random() * 3.4;
+    const y = getTopSurfaceYAtXZ(x, z) - 0.2;
+    const dome = new THREE.Mesh(dGeo, waterDropMaterial);
+    dome.position.set(x, y, z);
+    dome.scale.set(rad, rad * 0.72, rad);
+    microBiomeGroup.add(dome);
+    state.waterDomes.push({ x, y, z, radius: rad });
+  }
+
+  // 4. 16 Bioluminescent Plankton Bloom Hotspots
+  const dnaPal = [
+    { type: 'teal', hex: 0x2dd4bf },
+    { type: 'red', hex: 0xfb7185 },
+    { type: 'purple', hex: 0xc084fc },
+  ];
+  for (let b = 0; b < 16; b++) {
+    const r = b < 4 ? (4.5 + b * 3.5) : (15 + Math.random() * (maxSpreadR * 0.8));
+    const a = (b / 16) * Math.PI * 2 + (b < 4 ? b * 1.5 : Math.random() * 0.4);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const y = getTopSurfaceYAtXZ(x, z);
+    const pal = dnaPal[b % 3];
+    const ch = 10 + Math.random() * 14;
+    const cr = 1.1 + Math.random() * 1.3;
+    const cGeo = new THREE.CylinderGeometry(cr * 1.6, cr * 0.65, ch, 14, 1, true);
+    cGeo.translate(0, ch / 2, 0);
+    const cm = new THREE.Mesh(cGeo, new THREE.MeshBasicMaterial({ color: pal.hex, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }));
+    cm.position.set(x, y - 0.1, z);
+    bloomHotspotGroup.add(cm);
+
+    const rGeo = new THREE.RingGeometry(cr * 0.4, cr * 1.35, 22);
+    rGeo.rotateX(-Math.PI / 2);
+    const rm = new THREE.Mesh(rGeo, new THREE.MeshBasicMaterial({ color: pal.hex, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
+    rm.position.set(x, y + 0.06, z);
+    bloomHotspotGroup.add(rm);
+    state.bloomHotspots.push({ x, y, z, radius: cr * 1.8, height: ch, dnaType: pal.type, colorHex: pal.hex });
+  }
+}
+
+function build3DCatalogMesh(id) {
+  const g = new THREE.Group();
+  if (id === 'echeveria' || id === 'haworthia') {
+    const mat = new THREE.MeshStandardMaterial({ color: id === 'haworthia' ? 0x1b4332 : 0x34d399, roughness: 0.4 });
+    [5, 8, 10].forEach((cnt, ri) => {
+      for (let i = 0; i < cnt; i++) {
+        const p = new THREE.Group();
+        p.rotation.y = (i / cnt) * Math.PI * 2 + ri * 0.4;
+        p.rotation.x = 0.3 + ri * 0.32;
+        const cg = new THREE.ConeGeometry(0.18, 0.65, 6);
+        cg.scale(1, 1, 0.4); cg.translate(0, 0.32, 0);
+        p.add(new THREE.Mesh(cg, mat));
+        g.add(p);
+      }
     });
-    for (const s of [-1, 1]) {
-      const wing = new THREE.Mesh(sharedSphereGeo, wingMat);
-      wing.scale.set(r * 1.35, r * 0.09, r * 0.75);
-      wing.position.set(s * r * 1.15, r * 0.2, -r * 0.15);
-      root.add(wing);
-      anim.wings.push({ mesh: wing, side: s });
+  } else if (id === 'fern' || id === 'fittonia') {
+    const mat = new THREE.MeshStandardMaterial({ color: id === 'fittonia' ? 0xf43f5e : 0x2d6a4f, roughness: 0.5 });
+    for (let f = 0; f < 8; f++) {
+      const p = new THREE.Group();
+      p.rotation.y = (f / 8) * Math.PI * 2;
+      p.rotation.x = 0.5 + (f % 2) * 0.25;
+      const sg = new THREE.SphereGeometry(0.26, 9, 7);
+      sg.scale(0.65, 0.14, 1.85); sg.translate(0, 0.1, 0.45);
+      p.add(new THREE.Mesh(sg, mat));
+      g.add(p);
+    }
+  } else if (id === 'cactus') {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 14), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 }));
+    b.scale.set(1, 1.2, 1); b.position.y = 0.55;
+    g.add(b);
+  } else if (id === 'jade') {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.15, 9), new THREE.MeshStandardMaterial({ color: 0x6e472b, roughness: 0.85 }));
+    trunk.position.y = 0.55; g.add(trunk);
+    const lMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.35 });
+    for (let i = 0; i < 8; i++) {
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.25, 9, 7), lMat);
+      pad.scale.set(1.1, 0.35, 0.9);
+      pad.position.set((Math.random() - 0.5) * 0.7, 0.95 + Math.random() * 0.4, (Math.random() - 0.5) * 0.7);
+      g.add(pad);
+    }
+  } else if (id === 'moss_mound') {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.65, 14, 10), new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.92 }));
+    m.scale.set(1.15, 0.45, 1.15); m.position.y = 0.12;
+    g.add(m);
+  } else if (id === 'amethyst' || id === 'quartz') {
+    const isAm = id === 'amethyst';
+    const mat = new THREE.MeshPhysicalMaterial({ color: isAm ? 0x9333ea : 0xbae6fd, emissive: isAm ? 0x6b21a8 : 0x0284c7, emissiveIntensity: 0.55, roughness: 0.12, transparent: true, opacity: 0.88, flatShading: true });
+    for (let i = 0; i < 5; i++) {
+      const h = 0.75 + (i === 0 ? 0.65 : Math.random() * 0.45);
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.22, h, 6), mat);
+      sp.position.set((Math.random() - 0.5) * 0.4, h / 2, (Math.random() - 0.5) * 0.4);
+      sp.rotation.set((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4);
+      g.add(sp);
+    }
+  } else if (id === 'bio_shroom' || id === 'amanita') {
+    const isBio = id === 'bio_shroom';
+    const sMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7 });
+    const cMat = new THREE.MeshStandardMaterial({ color: isBio ? 0x38bdf8 : 0xef4444, emissive: isBio ? 0x0284c7 : 0x7f1d1d, emissiveIntensity: isBio ? 0.85 : 0.25 });
+    for (let s = 0; s < 3; s++) {
+      const sg = new THREE.Group();
+      sg.position.set((s - 1) * 0.28, 0, (s % 2) * 0.2);
+      sg.scale.setScalar(s === 0 ? 1.0 : 0.65);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.65, 9), sMat); stem.position.y = 0.32;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), cMat); cap.position.y = 0.58;
+      sg.add(stem, cap); g.add(sg);
+    }
+  } else if (id === 'driftwood') {
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.7, 0, -0.2), new THREE.Vector3(0, 0.58, 0.15), new THREE.Vector3(0.8, 0.02, -0.1)]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.14, 9, false), new THREE.MeshStandardMaterial({ color: 0x7c5338, roughness: 0.88 })));
+  } else if (id === 'slate_rock') {
+    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85, flatShading: true }));
+    rk.scale.set(0.9, 1.45, 0.75); rk.position.y = 0.55; g.add(rk);
+  } else if (id === 'lantern') {
+    const st = new THREE.MeshStandardMaterial({ color: 0x94a3b8 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.6, 6), st); base.position.y = 0.3;
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a })); lamp.position.y = 0.72;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.32, 6), st); roof.position.y = 0.98;
+    g.add(base, lamp, roof);
+  }
+  return g;
+}
+
+function spawnDecorItem(id, x = null, z = null, scale = 18.0) {
+  const def = getActiveVesselWorldMetrics();
+  const spread = def.getRadiusAtY(0) * 0.62;
+  const px = x !== null ? x : (Math.random() - 0.5) * spread * 1.4;
+  const pz = z !== null ? z : (Math.random() - 0.5) * spread * 1.4;
+  const mesh = build3DCatalogMesh(id);
+  mesh.position.set(px, getTopSurfaceYAtXZ(px, pz) - 0.25, pz);
+  mesh.scale.setScalar(scale);
+  mesh.rotation.y = Math.random() * Math.PI * 2;
+  decorGroup.add(mesh);
+  const isCrystal = (id === 'amethyst' || id === 'quartz' || id === 'bio_shroom');
+  state.decorObjects.push({ id, x: px, z: pz, scale, mesh, isCrystal });
+}
+
+/* ----------------------------------------------------------------------------
+   9. STRATIFIED ECOSYSTEM SPAWNING (TOUGHER PREDATORS + HEIGHT RISK)
+---------------------------------------------------------------------------- */
+function spawnOrRecyclePlanktonMote(index, nearPlayer = false) {
+  const p = state.player;
+  const def = getActiveVesselWorldMetrics();
+  const maxWorldR = def.getRadiusAtY(0) * 0.85;
+  const types = ['teal', 'teal', 'red', 'purple'];
+  const dnaType = types[index % types.length];
+
+  let x, z;
+  if (nearPlayer || index < PLANKTON_COUNT * 0.62) {
+    const bubbleR = Math.max(5.0, Math.min(maxWorldR * 0.85, p.visualScale * 34));
+    const minR = Math.max(0.85, p.visualScale * 4.5);
+    const dist = minR + Math.pow(Math.random(), 0.8) * (bubbleR - minR);
+    const a = Math.random() * Math.PI * 2;
+    x = p.pos.x + Math.cos(a) * dist;
+    z = p.pos.z + Math.sin(a) * dist;
+  } else if (state.bloomHotspots.length > 0) {
+    const spot = state.bloomHotspots[index % state.bloomHotspots.length];
+    const a = Math.random() * Math.PI * 2;
+    const dist = Math.random() * spot.radius * 1.6;
+    x = spot.x + Math.cos(a) * dist;
+    z = spot.z + Math.sin(a) * dist;
+  } else {
+    const a = Math.random() * Math.PI * 2;
+    const dist = Math.random() * maxWorldR;
+    x = Math.cos(a) * dist; z = Math.sin(a) * dist;
+  }
+  const rd = Math.hypot(x, z);
+  if (rd > maxWorldR) { x = (x / rd) * maxWorldR * 0.92; z = (z / rd) * maxWorldR * 0.92; }
+
+  const floorY = getTopSurfaceYAtXZ(x, z);
+  const y = floorY + 0.05 + Math.random() * Math.min(2.4, 0.35 + p.visualScale * 1.8);
+  const moteScale = Math.max(0.01, p.visualScale * 0.36 * (0.12 + Math.random() * 0.12));
+  const bioValue = 0.42 + (p.stage - 1) * 0.3;
+
+  planktonInstancedMesh.setColorAt(index, new THREE.Color(dnaType === 'red' ? 0xfb7185 : (dnaType === 'purple' ? 0xd8b4fe : (index % 2 === 0 ? 0x5eead4 : 0xa3e635))));
+  state.planktonCloud[index] = {
+    index, x, y, z, baseY: y, scale: moteScale, dnaType, biomassValue: bioValue,
+    phase: Math.random() * Math.PI * 2, driftSpeed: 0.3 + Math.random() * 0.6, driftAngle: Math.random() * Math.PI * 2,
+  };
+}
+
+function spawnNutrientNode(dnaType = null, forceNear = false, highAltitudeBonus = false) {
+  const types = ['red', 'teal', 'purple'];
+  const type = dnaType || types[Math.floor(Math.random() * types.length)];
+  const p = state.player;
+  const def = getActiveVesselWorldMetrics();
+  const maxR = def.getRadiusAtY(0) * 0.84;
+
+  const minRange = Math.max(1.0, p.visualScale * 5.0);
+  const maxRange = forceNear ? Math.max(5.0, p.visualScale * 24) : Math.min(maxR, Math.max(14, p.visualScale * 48));
+  const a = Math.random() * Math.PI * 2;
+  const dist = minRange + Math.random() * (maxRange - minRange);
+  let x = p.pos.x + Math.cos(a) * dist;
+  let z = p.pos.z + Math.sin(a) * dist;
+  const rd = Math.hypot(x, z);
+  if (rd > maxR) { x = (x / rd) * maxR * 0.9; z = (z / rd) * maxR * 0.9; }
+
+  const floorY = getTopSurfaceYAtXZ(x, z);
+  const y = highAltitudeBonus
+    ? Math.min(def.topY - 4, floorY + Math.max(3.6, p.visualScale * 14) + Math.random() * (p.visualScale * 16))
+    : floorY + 0.08 + Math.random() * Math.min(2.8, 0.45 + p.visualScale * 2.0);
+
+  const nodeScale = Math.max(0.03, p.visualScale * (highAltitudeBonus ? 0.36 : 0.24));
+  const bioValue = (highAltitudeBonus ? 4.8 : 1.7) + (p.stage - 1) * (highAltitudeBonus ? 2.2 : 0.9);
+  const hex = type === 'red' ? 0xf43f5e : (type === 'teal' ? 0x2dd4bf : 0xc084fc);
+
+  const mesh = new THREE.Mesh(
+    type === 'purple' ? new THREE.OctahedronGeometry(0.45, 0) : new THREE.SphereGeometry(0.38, 9, 9),
+    new THREE.MeshBasicMaterial({ color: hex })
+  );
+  mesh.position.set(x, y, z);
+  mesh.scale.setScalar(nodeScale);
+  nutrientGroup.add(mesh);
+  state.nutrients.push({ mesh, dnaType: type, biomassValue: bioValue, baseY: y, phase: Math.random() * Math.PI * 2 });
+}
+
+function spawnAICreature(role = null, forceNear = false) {
+  const p = state.player;
+  const def = getActiveVesselWorldMetrics();
+  const maxR = def.getRadiusAtY(0) * 0.84;
+
+  // Roles:
+  // micro_prey (0.3-0.55x), prey (0.58-0.82x), rival (0.95-1.22x),
+  // stalker (1.35-1.95x — active bottom/mid hunter!), canopy_predator (2.8-5.8x — fierce upper-altitude hunter!),
+  // crown_apex (5.5-7.5x — patrols high near the glass lid!)
+  const rRoll = Math.random();
+  const chosenRole = role || (rRoll < 0.32 ? 'micro_prey' : (rRoll < 0.56 ? 'prey' : (rRoll < 0.72 ? 'rival' : (rRoll < 0.86 ? 'stalker' : 'canopy_predator'))));
+  const multMap = {
+    micro_prey: 0.30 + Math.random() * 0.24,
+    prey: 0.58 + Math.random() * 0.24,
+    rival: 0.95 + Math.random() * 0.26,
+    stalker: 1.38 + Math.random() * 0.55,
+    canopy_predator: 2.8 + Math.random() * 2.8,
+    crown_apex: 5.2 + Math.random() * 2.0,
+  };
+  const mult = multMap[chosenRole] || 1.0;
+  const cScale = Math.max(0.055, p.visualScale * mult);
+  const hp = Math.max(10, Math.round(cScale * 88 * state.difficulty));
+
+  const dnaTypes = ['red', 'teal', 'purple'];
+  const dnaType = (chosenRole === 'canopy_predator' || chosenRole === 'crown_apex' || chosenRole === 'stalker')
+    ? 'red' : dnaTypes[Math.floor(Math.random() * dnaTypes.length)];
+  const hex = chosenRole === 'crown_apex' ? 0xdc2626
+    : (chosenRole === 'canopy_predator' ? 0xe11d48
+      : (chosenRole === 'stalker' ? 0xf97316
+        : (dnaType === 'red' ? 0xfb7185 : (dnaType === 'teal' ? 0x34d399 : 0xa78bfa))));
+
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: chosenRole === 'crown_apex' ? 0.65 : 0.36, roughness: 0.3 });
+  const isPred = chosenRole === 'stalker' || chosenRole === 'canopy_predator' || chosenRole === 'crown_apex';
+
+  const coreGeo = isPred ? new THREE.OctahedronGeometry(0.48, 1) : new THREE.SphereGeometry(chosenRole === 'micro_prey' ? 0.28 : 0.38, 11, 9);
+  const core = new THREE.Mesh(coreGeo, bodyMat);
+  core.scale.set(0.92, 0.76, 1.48);
+  group.add(core);
+
+  // Add menacing wings/mandibles to Stalkers & Canopy Predators
+  if (chosenRole === 'canopy_predator' || chosenRole === 'crown_apex') {
+    const wMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
+    [-1, 1].forEach(side => {
+      const wg = new THREE.ConeGeometry(0.4, 1.25, 5);
+      wg.rotateZ(side * Math.PI * 0.45); wg.scale(1, 0.14, 0.65);
+      const wm = new THREE.Mesh(wg, wMat);
+      wm.position.set(side * 0.56, 0.06, 0);
+      group.add(wm);
+    });
+  }
+  if (isPred) {
+    const fMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    [-1, 1].forEach(side => {
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.38, 5), fMat);
+      fang.rotation.x = Math.PI * 0.5;
+      fang.position.set(side * 0.2, -0.05, 0.65);
+      group.add(fang);
+    });
+  }
+
+  // Risk Halo Ring
+  const rGeo = new THREE.RingGeometry(0.46, 0.62, 20);
+  rGeo.rotateX(-Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.82 });
+  const ring = new THREE.Mesh(rGeo, ringMat);
+  ring.position.y = -0.24;
+  group.add(ring);
+
+  // Safe spawn clearance for predators so you don't get spawn-camped
+  const minDist = isPred ? Math.max(3.8, p.visualScale * 11) : Math.max(1.2, p.visualScale * 3.0);
+  const maxDist = forceNear ? Math.max(minDist + 4, p.visualScale * 22) : Math.max(minDist + 10, p.visualScale * 48);
+  const dist = minDist + Math.random() * (maxDist - minDist);
+  const a = Math.random() * Math.PI * 2;
+  let x = p.pos.x + Math.cos(a) * dist;
+  let z = p.pos.z + Math.sin(a) * dist;
+  const rd = Math.hypot(x, z);
+  if (rd > maxR) { x = (x / rd) * maxR * 0.85; z = (z / rd) * maxR * 0.85; }
+
+  const floorY = getTopSurfaceYAtXZ(x, z);
+  let y;
+  if (chosenRole === 'crown_apex') {
+    y = Math.min(def.topY - cScale * 2.2, floorY + Math.max(8, p.visualScale * 26) + Math.random() * (p.visualScale * 14));
+  } else if (chosenRole === 'canopy_predator') {
+    const highMin = Math.max(3.0, p.visualScale * 12);
+    const highMax = Math.max(11.0, p.visualScale * 36);
+    y = Math.min(def.topY - cScale * 2, floorY + highMin + Math.random() * (highMax - highMin));
+  } else if (chosenRole === 'stalker') {
+    y = floorY + cScale * 0.7 + Math.random() * Math.max(2.6, p.visualScale * 6.5);
+  } else {
+    y = floorY + cScale * 0.5 + Math.random() * Math.min(2.0, 0.35 + p.visualScale * 1.6);
+  }
+
+  group.position.set(x, y, z);
+  group.scale.setScalar(cScale);
+  creatureGroup.add(group);
+
+  state.creatures.push({
+    mesh: group, ringMat, role: chosenRole, dnaType, scale: cScale, hp, maxHp: hp,
+    vel: new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2),
+    changeDirTimer: Math.random() * 2.5,
+    lungeCooldown: 1.5 + Math.random() * 2.5,
+    stunTimer: 0,
+  });
+}
+
+function populateEcosystemForCurrentScale() {
+  clearGroup(nutrientGroup);
+  clearGroup(creatureGroup);
+  state.nutrients = [];
+  state.creatures = [];
+  state.planktonCloud = [];
+
+  for (let i = 0; i < PLANKTON_COUNT; i++) spawnOrRecyclePlanktonMote(i, i < PLANKTON_COUNT * 0.62);
+  if (planktonInstancedMesh.instanceColor) planktonInstancedMesh.instanceColor.needsUpdate = true;
+
+  for (let i = 0; i < 80; i++) spawnNutrientNode(null, i < 36, i >= 62); // 18 rich high-altitude temptation nodes!
+
+  for (let i = 0; i < 28; i++) spawnAICreature('micro_prey', i < 16);
+  for (let i = 0; i < 18; i++) spawnAICreature('prey', i < 10);
+  for (let i = 0; i < 9; i++) spawnAICreature('rival', false);
+  for (let i = 0; i < 8; i++) spawnAICreature('stalker', i < 4);
+  for (let i = 0; i < 14; i++) spawnAICreature('canopy_predator', i < 8);
+  for (let i = 0; i < 2; i++) spawnAICreature('crown_apex', false);
+}
+
+/* ----------------------------------------------------------------------------
+   10. COMBAT, SKILLS & SCALE-GATED GLASS SIEGE PHYSICS
+---------------------------------------------------------------------------- */
+function computeGlassSiegeMetrics() {
+  const p = state.player;
+  const domDna = Math.max(p.dna.red, p.dna.teal, p.dna.purple);
+  const strBonus = 1 + (domDna - 1) * 0.07;
+
+  if (p.stage === 1) return { newtons: 0, dmg: 0, status: '🔒 Impenetrable at μm', color: '#fda4af', canCrack: false };
+  if (p.stage === 2) return { newtons: 0.04, dmg: 0.15, status: '⚠ Micro-scratch only', color: '#fcd34d', canCrack: false };
+  if (p.stage === 3) {
+    const sf = Math.max(1.0, p.visualScale / 2.4);
+    return { newtons: 20 * sf * strBonus, dmg: Math.round(24 * sf * strBonus), status: '🔨 Can Fracture Glass', color: '#7dd3fc', canCrack: true };
+  }
+  const sf = Math.max(1.0, p.visualScale / 8.0);
+  return { newtons: 195 * sf * strBonus, dmg: Math.round(150 * sf * strBonus), status: '💥 TITAN SIEGE READY!', color: '#6ee7b7', canCrack: true };
+}
+
+function triggerPrimaryAttack() {
+  const p = state.player;
+  if (state.mode !== 'play' || p.attackCooldown > 0 || state.isShattered) return;
+  p.attackCooldown = 0.36;
+  p.attackAnimTimer = 0.3;
+
+  const reach = p.visualScale * (3.2 + (p.weapon === 'tentacles' ? 1.6 : 0.45));
+  const dnaTier = p.dna[p.weapon === 'jaws' ? 'red' : (p.weapon === 'tentacles' ? 'teal' : 'purple')] || 1;
+  const dmg = (28 + p.stage * 24 + dnaTier * 6) * Math.max(1, p.visualScale * 0.45);
+
+  if (p.weapon === 'jaws') sfx.playBite();
+  else if (p.weapon === 'tentacles') sfx.playTentacle();
+  else sfx.playPsionic();
+
+  spawnPulseRing(p.pos, reach, getDominantDnaColor().primary);
+
+  // Gulp plankton in strike cone
+  for (let i = 0; i < state.planktonCloud.length; i++) {
+    const m = state.planktonCloud[i];
+    if (m && Math.hypot(m.x - p.pos.x, m.y - p.pos.y, m.z - p.pos.z) <= reach * 1.1) consumePlanktonMote(i);
+  }
+
+  // Strike nearby AI creatures (essential for defeating Rivals & weakening Stalkers!)
+  for (let i = state.creatures.length - 1; i >= 0; i--) {
+    const c = state.creatures[i];
+    if (c.mesh.position.distanceTo(p.pos) <= reach + c.scale * 0.55) {
+      if (p.weapon === 'tentacles' && c.scale <= p.visualScale * 1.3) c.mesh.position.lerp(p.pos, 0.55);
+      if (p.weapon === 'psionic') c.stunTimer = Math.max(c.stunTimer, 0.65);
+      c.hp -= dmg;
+      spawnParticleBurst(c.mesh.position, 0xf43f5e, 6, p.visualScale);
+      if (c.hp <= 0) consumeCreature(i);
     }
   }
 
-  // Jointed 3D Legs
-  if (m.legs && m.legs > 0) {
-    const pairs = Math.floor(m.legs / 2);
-    const legGeo = new THREE.CylinderGeometry(r * 0.09, r * 0.06, r * 1.05, 6);
-    const legMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
-    for (let k = 0; k < pairs; k++) {
-      const lz = r * (0.45 - (k / Math.max(1, pairs - 1)) * 0.95);
-      for (const s of [-1, 1]) {
-        const leg = new THREE.Mesh(legGeo, legMat);
-        leg.position.set(s * r * 0.85, -r * 0.35, lz);
-        leg.rotation.z = s * 0.85;
-        root.add(leg);
-        anim.legs.push({ mesh: leg, side: s, idx: k });
+  // Devour Giant Plants & Crystals at Epoch III+
+  if (p.stage >= 3) {
+    for (let i = state.decorObjects.length - 1; i >= 0; i--) {
+      const d = state.decorObjects[i];
+      if (d.mesh.position.distanceTo(p.pos) <= reach + d.scale * 0.45) {
+        spawnParticleBurst(d.mesh.position, d.isCrystal ? 0xc084fc : 0x34d399, 14, p.visualScale * 1.3);
+        gainBiomassAndDna(Math.round(p.breachThreshold * 0.08), d.isCrystal ? 'purple' : 'teal', d.mesh.position, false);
+        decorGroup.remove(d.mesh);
+        state.decorObjects.splice(i, 1);
+        showToast(`Devoured giant ${d.id}!`, 'prey');
+        break;
       }
     }
   }
 
-  // Armored Chitin Shell Plates
-  if (m.shell) {
-    const plateMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.25, metalness: 0.45 });
-    const plates = Math.min(6, m.plates || 3);
-    for (let i = 0; i < plates; i++) {
-      const pMesh = new THREE.Mesh(sharedSphereGeo, plateMat);
-      const t = plates === 1 ? 0 : (i / (plates - 1)) * 2 - 1;
-      pMesh.scale.set(r * (0.78 - Math.abs(t) * 0.16), r * 0.28, r * 0.34);
-      pMesh.position.set(0, r * 0.56, t * r * 0.58);
-      root.add(pMesh);
-    }
-  }
-
-  // Photosynthetic Fronds
-  if (m.fronds) {
-    const frondMat = new THREE.MeshStandardMaterial({ color: 0x86efac, emissive: 0x22c55e, emissiveIntensity: 0.35 });
-    for (let i = -2; i <= 2; i++) {
-      const f = new THREE.Mesh(sharedConeGeo, frondMat);
-      f.scale.set(r * 0.32, r * 0.72, r * 0.32);
-      f.position.set(i * r * 0.3, r * 0.65, -r * 0.35);
-      f.rotation.z = -i * 0.38;
-      f.rotation.x = -0.45;
-      root.add(f);
-    }
-  }
-
-  // Dorsal Spikes
-  if (m.spikes) {
-    const spikeMat = new THREE.MeshStandardMaterial({ color: 0xffe4e6, roughness: 0.3 });
-    for (let k = -1; k <= 1; k++) {
-      const sp = new THREE.Mesh(sharedConeGeo, spikeMat);
-      sp.scale.set(r * 0.26, r * 0.65, r * 0.26);
-      sp.position.set(0, r * 0.85, k * r * 0.45);
-      root.add(sp);
-    }
-  }
-
-  // Mandibles / Pincers (+Z is forward)
-  if (m.mandibles) {
-    const manMat = new THREE.MeshStandardMaterial({ color: 0xfff1f2, roughness: 0.28, metalness: 0.2 });
-    for (const s of [-1, 1]) {
-      const man = new THREE.Mesh(sharedConeGeo, manMat);
-      man.scale.set(r * 0.32, r * 0.78, r * 0.32);
-      man.position.set(s * r * 0.42, -r * 0.08, r * 1.2);
-      man.rotation.x = Math.PI / 2;
-      man.rotation.z = s * 0.32;
-      root.add(man);
-      anim.mandibles.push({ mesh: man, side: s });
-    }
-  }
-
-  // Crystal Glass-Breaker Horn
-  if (m.horn) {
-    const hornMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.4, metalness: 0.4, roughness: 0.15 });
-    const horn = new THREE.Mesh(sharedConeGeo, hornMat);
-    horn.scale.set(r * 0.36, r * 1.15, r * 0.36);
-    horn.position.set(0, r * 0.12, r * 1.45);
-    horn.rotation.x = Math.PI / 2;
-    root.add(horn);
-  }
-
-  // Apex Crown
-  if (m.crown) {
-    const crownMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.2 });
-    for (let k = -1; k <= 1; k++) {
-      const c = new THREE.Mesh(sharedConeGeo, crownMat);
-      c.scale.set(r * 0.24, r * 0.58, r * 0.24);
-      c.position.set(k * r * 0.32, r * 0.88, r * 0.35);
-      c.rotation.z = -k * 0.25;
-      root.add(c);
-    }
-  }
-
-  // 3D Expressive Eyes (+Z forward)
-  if (!isCell) {
-    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x050a0c });
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(sharedSphereGeo, whiteMat);
-      eye.scale.setScalar(r * 0.2);
-      eye.position.set(s * r * 0.42, r * 0.25, r * 0.82);
-      root.add(eye);
-      const pup = new THREE.Mesh(sharedSphereGeo, pupilMat);
-      pup.scale.setScalar(r * 0.11);
-      pup.position.set(s * r * 0.44, r * 0.25, r * 0.96);
-      root.add(pup);
-    }
-  }
-
-  // Risk Ring for AI Creatures (Green = Edible, Red = Danger, Amber = Rival)
-  if (!isPlayer) {
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, side: THREE.DoubleSide, transparent: true, opacity: 0.72 });
-    const ring = new THREE.Mesh(sharedRingGeo, ringMat);
-    ring.scale.setScalar(r * 1.15);
-    root.add(ring);
-    anim.ring = ring;
-  } else {
-    // Player Shield Bubble (hidden until shield active)
-    const shMat = new THREE.MeshBasicMaterial({ color: 0xfde68a, wireframe: true, transparent: true, opacity: 0.5 });
-    const sh = new THREE.Mesh(sharedSphereGeo, shMat);
-    sh.scale.setScalar(r * 1.48);
-    sh.visible = false;
-    root.add(sh);
-    anim.shield = sh;
-  }
-
-  root.userData.anim = anim;
-  return root;
-}
-
-function animateOrganismMesh(ent, dt) {
-  if (!ent.mesh) return;
-  const anim = ent.mesh.userData.anim;
-  if (!anim) return;
-  ent.phase = (ent.phase || 0) + dt * 7.5;
-  const ph = ent.phase;
-
-  anim.tails.forEach((seg, idx) => {
-    seg.position.x = Math.sin(ph - idx * 0.85) * ent.r * 0.28;
-  });
-  anim.fins.forEach(({ mesh, side }) => {
-    mesh.rotation.z = side * (0.2 + Math.sin(ph * 1.4) * 0.42);
-  });
-  anim.wings.forEach(({ mesh, side }) => {
-    mesh.rotation.z = side * (0.15 + Math.sin(ph * 1.8) * 0.55);
-  });
-  anim.legs.forEach(({ mesh, side, idx }) => {
-    mesh.rotation.x = Math.sin(ph * 1.8 + idx * 1.2) * 0.5;
-    mesh.rotation.z = side * 0.85;
-  });
-  if (ent.chompTimer > 0) {
-    const pinch = Math.sin(ent.chompTimer * 30) * 0.35;
-    anim.mandibles.forEach(({ mesh, side }) => { mesh.rotation.z = side * (0.32 - pinch); });
-  }
-  if (anim.shield) {
-    anim.shield.visible = (ent.shieldTimer || 0) > 0;
-    if (anim.shield.visible) anim.shield.rotation.y += dt * 2.5;
+  // Scale-Gated Glass Wall & Lid Siege Impact
+  const def = getActiveVesselWorldMetrics();
+  const wallR = def.getRadiusAtY(p.pos.y);
+  const radDist = Math.hypot(p.pos.x, p.pos.z);
+  const nearWall = radDist >= wallR - reach * 1.3;
+  const nearLid = p.pos.y >= def.topY - reach * 1.3;
+  if (nearWall || nearLid || (p.weapon === 'psionic' && p.stage >= 3 && radDist >= wallR * 0.74)) {
+    const hitPos = nearLid
+      ? new THREE.Vector3(p.pos.x * 0.5, def.topY, p.pos.z * 0.5)
+      : new THREE.Vector3((p.pos.x / (radDist || 1)) * wallR, p.pos.y, (p.pos.z / (radDist || 1)) * wallR);
+    attemptGlassSiegeStrike(1.0, hitPos);
   }
 }
 
-/* ============================================================================
-   3D GLASS TERRARIUM ENVIRONMENT BUILDER
-============================================================================ */
-function clearWorldGroup() {
-  while (worldGroup.children.length > 0) {
-    worldGroup.remove(worldGroup.children[0]);
-  }
-  game.platforms = [];
-  game.vents = [];
-  game.waterMesh = null;
-}
+function triggerSpecialSkill() {
+  const p = state.player;
+  if (state.mode !== 'play' || p.specialCooldown > 0 || p.energy < 24 || state.isShattered) return;
+  p.energy = Math.max(0, p.energy - 24);
+  p.specialCooldown = 1.6;
 
-function build3DTerrariumEnvironment(lvl, customItems = null) {
-  clearWorldGroup();
+  const fwd = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)).normalize();
+  const impulse = Math.max(6.0, p.visualScale * 15);
 
-  scene.background = new THREE.Color(lvl.bgColor);
-  scene.fog = new THREE.FogExp2(lvl.fogColor, lvl.isAbyss ? 0.0155 : 0.0105);
-  sunLight.color.setHex(lvl.sunColor || 0xfffbeb);
-
-  // 1. Substrate Floor Bed
-  const floorGeo = lvl.vessel === 'vivarium'
-    ? new THREE.BoxGeometry(TANK_R * 2, 2.2, TANK_R * 2)
-    : new THREE.CylinderGeometry(TANK_R, TANK_R * 1.03, 2.2, lvl.vessel === 'hex' ? 6 : 36);
-  const floorMat = new THREE.MeshStandardMaterial({ color: lvl.floorColor, roughness: 0.88, metalness: 0.05 });
-  const floor = new THREE.Mesh(floorGeo, floorMat);
-  floor.position.y = -0.9;
-  worldGroup.add(floor);
-
-  // Subtle substrate pebbles on floor
-  const pebMat = new THREE.MeshStandardMaterial({ color: lvl.ledgeColor, roughness: 0.85 });
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2 + Math.sin(i * 3.1) * 0.25;
-    const dist = 4 + ((i * 7.3) % (TANK_R - 5));
-    const peb = new THREE.Mesh(sharedSphereGeo, pebMat);
-    const pr = 1.1 + (i % 4) * 0.65;
-    peb.scale.set(pr * 1.3, pr * 0.55, pr);
-    peb.position.set(Math.cos(a) * dist, 0.35, Math.sin(a) * dist);
-    worldGroup.add(peb);
-  }
-
-  // 2. Transparent 3D Glass Walls & Frame
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: lvl.glassColor,
-    roughness: 0.08,
-    metalness: 0.1,
-    transparent: true,
-    opacity: 0.13,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const rimMat = new THREE.MeshStandardMaterial({ color: lvl.glassColor, emissive: lvl.glassColor, emissiveIntensity: 0.28, metalness: 0.6, roughness: 0.3 });
-
-  if (lvl.vessel === 'vivarium') {
-    const box = new THREE.Mesh(new THREE.BoxGeometry(TANK_R * 2, TANK_H, TANK_R * 2), glassMat);
-    box.position.y = TANK_H * 0.5;
-    worldGroup.add(box);
-    const edges = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(TANK_R * 2, TANK_H, TANK_R * 2)),
-      new THREE.LineBasicMaterial({ color: lvl.glassColor, transparent: true, opacity: 0.45 })
-    );
-    edges.position.y = TANK_H * 0.5;
-    worldGroup.add(edges);
-  } else if (lvl.vessel === 'dome') {
-    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(TANK_R, TANK_R, TANK_H * 0.44, 32, 1, true), glassMat);
-    cyl.position.y = TANK_H * 0.22;
-    worldGroup.add(cyl);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(TANK_R, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), glassMat);
-    dome.position.y = TANK_H * 0.42;
-    dome.scale.set(1, (TANK_H * 0.58) / TANK_R, 1);
-    worldGroup.add(dome);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(TANK_R, 0.35, 10, 40), rimMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = TANK_H * 0.42;
-    worldGroup.add(ring);
-  } else {
-    const segs = lvl.vessel === 'hex' ? 6 : 36;
-    const topR = lvl.vessel === 'jar' ? TANK_R - 7.5 : TANK_R;
-    const bodyH = lvl.vessel === 'jar' ? TANK_H - 9 : TANK_H;
-    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(TANK_R, TANK_R, bodyH, segs, 1, true), glassMat);
-    cyl.position.y = bodyH * 0.5;
-    worldGroup.add(cyl);
-    if (lvl.vessel === 'jar') {
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(topR, TANK_R, 9, segs, 1, true), glassMat);
-      neck.position.y = bodyH + 4.5;
-      worldGroup.add(neck);
-    }
-    for (const ry of [0.3, TANK_H * 0.33, TANK_H * 0.66, TANK_H]) {
-      const rr = ry === TANK_H ? topR : TANK_R;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, ry === TANK_H ? 0.42 : 0.16, 8, segs), rimMat);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = ry;
-      worldGroup.add(ring);
-    }
-  }
-
-  // 3. Stratified 3D Platforms / Branches / Rocks / Vents (vertical climbing landmarks!)
-  if (customItems) {
-    for (const it of customItems) {
-      addCustomStructureToWorld(it, lvl);
-    }
-  } else {
-    const ledgeMat = new THREE.MeshStandardMaterial({ color: lvl.ledgeColor, roughness: 0.78 });
-    const glowMat = new THREE.MeshStandardMaterial({ color: lvl.glassColor, emissive: lvl.glassColor, emissiveIntensity: 0.45 });
-    const platformCount = 11;
-    for (let i = 0; i < platformCount; i++) {
-      const y = 5 + (i / (platformCount - 1)) * (TANK_H - 12);
-      const ang = i * 1.45;
-      const maxR = maxRadiusAtY(lvl.vessel, y) - 5.5;
-      const dist = Math.min(maxR, 6 + (i % 3) * 4.5);
-      const px = Math.cos(ang) * dist;
-      const pz = Math.sin(ang) * dist;
-      const pr = 3.2 + (i % 3) * 1.1;
-
-      const plat = new THREE.Mesh(new THREE.CylinderGeometry(pr, pr * 0.78, 1.35, 10), ledgeMat);
-      plat.position.set(px, y, pz);
-      worldGroup.add(plat);
-      game.platforms.push({ x: px, y, z: pz, r: pr });
-
-      // Decorative moss/crystal/mushroom on top of ledge
-      const dec = new THREE.Mesh(sharedConeGeo, glowMat);
-      dec.scale.set(1.1, 1.8, 1.1);
-      dec.position.set(px + (i % 2 ? 1.1 : -1.1), y + 1.3, pz);
-      worldGroup.add(dec);
-    }
-
-    // Add vertical bubble/thermal updraft vents on the floor!
-    const ventCount = lvl.isAbyss ? 4 : 2;
-    for (let v = 0; v < ventCount; v++) {
-      const a = (v / ventCount) * Math.PI * 2 + 0.6;
-      const vx = Math.cos(a) * 10;
-      const vz = Math.sin(a) * 10;
-      addVentMesh(vx, 0.4, vz);
-    }
-  }
-
-  // 4. Translucent 3D Water Surface Plane (when waterY > 2)
-  game.waterY = lvl.waterY;
-  if (lvl.waterY > 1) {
-    const wGeo = lvl.vessel === 'vivarium'
-      ? new THREE.PlaneGeometry(TANK_R * 1.98, TANK_R * 1.98, 12, 12)
-      : new THREE.CircleGeometry(maxRadiusAtY(lvl.vessel, lvl.waterY) - 0.3, lvl.vessel === 'hex' ? 6 : 32);
-    wGeo.rotateX(-Math.PI / 2);
-    const wMat = new THREE.MeshPhysicalMaterial({
-      color: lvl.waterColor,
-      emissive: lvl.waterColor,
-      emissiveIntensity: 0.22,
-      roughness: 0.12,
-      transparent: true,
-      opacity: 0.34,
-      side: THREE.DoubleSide,
-      depthWrite: false,
+  if (p.weapon === 'jaws') {
+    sfx.playBite();
+    p.vel.addScaledVector(fwd, impulse);
+    spawnParticleBurst(p.pos, 0xf43f5e, 12, p.visualScale);
+    triggerPrimaryAttack();
+  } else if (p.weapon === 'tentacles') {
+    sfx.playTentacle();
+    const pullR = p.visualScale * 14;
+    spawnPulseRing(p.pos, pullR, 0x2dd4bf);
+    state.planktonCloud.forEach(m => {
+      if (m && Math.hypot(m.x - p.pos.x, m.y - p.pos.y, m.z - p.pos.z) < pullR) {
+        m.x = THREE.MathUtils.lerp(m.x, p.pos.x, 0.8);
+        m.y = THREE.MathUtils.lerp(m.y, p.pos.y, 0.8);
+        m.z = THREE.MathUtils.lerp(m.z, p.pos.z, 0.8);
+      }
     });
-    const waterMesh = new THREE.Mesh(wGeo, wMat);
-    waterMesh.position.y = lvl.waterY;
-    worldGroup.add(waterMesh);
-    game.waterMesh = waterMesh;
-  }
-
-  // 5. Volumetric Sunbeam Shafts descending from top glass
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: lvl.sunColor || 0xfef9c3,
-    transparent: true,
-    opacity: 0.045,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  for (let b = 0; b < 3; b++) {
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 8.5, TANK_H, 12, 1, true), beamMat);
-    beam.position.set((b - 1) * 7.5, TANK_H * 0.5, (b % 2 === 0 ? -4 : 5));
-    beam.rotation.z = 0.12;
-    worldGroup.add(beam);
-  }
-
-  // 6. Top Ceiling Escape Seal (Cork / Brass Vent / Skylight / Valve)
-  const sealGroup = new THREE.Group();
-  const capMat = new THREE.MeshStandardMaterial({
-    color: 0xd97706, emissive: 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.25,
-  });
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.4, 2.2, 16), capMat);
-  sealGroup.add(cap);
-  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
-  const beacon = new THREE.Mesh(new THREE.RingGeometry(5.5, 6.8, 28), beaconMat);
-  beacon.rotation.x = Math.PI / 2;
-  beacon.position.y = -1.2;
-  sealGroup.add(beacon);
-
-  sealGroup.position.set(0, TANK_H - 0.8, 0);
-  worldGroup.add(sealGroup);
-  game.seal = { x: 0, y: TANK_H - 1.2, z: 0, hp: 100, maxHp: 100, mesh: sealGroup, capMat, beaconMat, hitFlash: 0 };
-}
-
-function addVentMesh(x, y, z) {
-  const vMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.4, 2.3, 1.4, 10),
-    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x38bdf8, emissiveIntensity: 0.55, roughness: 0.4 })
-  );
-  vMesh.position.set(x, y, z);
-  worldGroup.add(vMesh);
-  game.vents.push({ x, y, z, r: 3.4 });
-}
-
-function addCustomStructureToWorld(it, lvl) {
-  if (it.id === 's_ledge') {
-    const plat = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.8, 3.0, 1.3, 10),
-      new THREE.MeshStandardMaterial({ color: 0x2f6d4a, roughness: 0.8 })
-    );
-    plat.position.set(it.x, it.y, it.z);
-    worldGroup.add(plat);
-    game.platforms.push({ x: it.x, y: it.y, z: it.z, r: 3.8 });
-  } else if (it.id === 's_shroom') {
-    const grp = new THREE.Group();
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 2.2, 8), new THREE.MeshStandardMaterial({ color: 0xd1fae5 }));
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 0.55 }));
-    cap.position.y = 1.0;
-    grp.add(stem, cap);
-    grp.position.set(it.x, it.y, it.z);
-    worldGroup.add(grp);
-    game.platforms.push({ x: it.x, y: it.y + 1, z: it.z, r: 2.3 });
-  } else if (it.id === 's_crystal') {
-    const cr = new THREE.Mesh(
-      new THREE.ConeGeometry(1.5, 4.8, 6),
-      new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.45, metalness: 0.4, roughness: 0.18 })
-    );
-    cr.position.set(it.x, it.y + 1.5, it.z);
-    worldGroup.add(cr);
-  } else if (it.id === 's_vent') {
-    addVentMesh(it.x, Math.max(0.5, it.y * 0.15), it.z);
-  } else if (it.id === 's_bloom') {
-    const bl = new THREE.Mesh(
-      sharedSphereGeo,
-      new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xec4899, emissiveIntensity: 0.6 })
-    );
-    bl.scale.setScalar(1.35);
-    bl.position.set(it.x, it.y, it.z);
-    worldGroup.add(bl);
+    state.creatures.forEach(c => {
+      if (c.mesh.position.distanceTo(p.pos) < pullR && c.scale <= p.visualScale * 1.15) {
+        c.mesh.position.lerp(p.pos, 0.72);
+      }
+    });
+    p.hp = Math.min(p.maxHp, p.hp + 18);
+    spawnFloatingText('+18 HP VORTEX', p.pos, '#34d399');
+  } else {
+    sfx.playPsionic();
+    const blastR = p.visualScale * 15;
+    spawnPulseRing(p.pos, blastR, 0xc084fc);
+    state.creatures.forEach(c => {
+      if (c.mesh.position.distanceTo(p.pos) < blastR) {
+        const push = c.mesh.position.clone().sub(p.pos).normalize();
+        c.vel.addScaledVector(push, Math.max(8, p.visualScale * 12));
+        c.stunTimer = 1.4;
+      }
+    });
+    const def = getActiveVesselWorldMetrics();
+    const r = def.getRadiusAtY(p.pos.y);
+    if (Math.hypot(p.pos.x, p.pos.z) >= r * 0.68 || p.stage >= 3) {
+      const ang = Math.atan2(p.pos.z, p.pos.x);
+      attemptGlassSiegeStrike(1.4, new THREE.Vector3(Math.cos(ang) * r, p.pos.y, Math.sin(ang) * r));
+    }
   }
 }
 
-/* ============================================================================
-   TOASTS & 3D PARTICLE BURSTS
-============================================================================ */
-function showToast(msg, kind = 'info') {
-  const box = document.getElementById('toastBox');
-  const el = document.createElement('div');
-  el.className = `toast toast-${kind}`;
-  el.textContent = msg;
-  box.appendChild(el);
-  setTimeout(() => {
-    el.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(-6px)';
-    setTimeout(() => el.remove(), 320);
-  }, 2600);
+function attemptGlassSiegeStrike(mult, impactPos) {
+  if (state.isShattered) return;
+  const p = state.player;
+  const siege = computeGlassSiegeMetrics();
+  const nowSec = performance.now() / 1000;
+
+  if (!siege.canCrack) {
+    if (nowSec - p.lastGlassWarnTime > 1.8) {
+      p.lastGlassWarnTime = nowSec;
+      sfx.playEat(240);
+      spawnFloatingText(p.stage === 1 ? '0 DMG · TOO MICROSCOPIC!' : 'NEED EPOCH III+ TO CRACK GLASS', impactPos, '#fb7185');
+    }
+    return;
+  }
+
+  const finalDmg = Math.max(8, Math.round(siege.dmg * mult));
+  state.glassHp = Math.max(0, state.glassHp - finalDmg);
+  state.screenShake = Math.min(1.4, 0.28 + (p.stage - 2) * 0.38);
+  sfx.playGlassCrack();
+  spawn3DGlassCrack(impactPos, p.stage >= 4 ? 8 : 3);
+  spawnFloatingText(`-${finalDmg} GLASS!`, impactPos, p.stage >= 4 ? '#34d399' : '#38bdf8');
+  updateHUD();
+  if (state.glassHp <= 0) triggerContainmentShatter();
 }
 
-function burstParticles3D(x, y, z, hex, count = 10, speed = 8) {
+function spawn3DGlassCrack(center, branches = 6) {
+  const S = state.worldScale;
+  const mat = new THREE.LineBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.92 });
+  const reach = state.player.stage >= 4 ? 1.15 : 0.45;
+  for (let b = 0; b < branches; b++) {
+    const pts = [center.clone()];
+    let cur = center.clone();
+    for (let s = 0; s < 5; s++) {
+      cur = cur.clone().add(new THREE.Vector3((Math.random() - 0.5) * reach * S, (Math.random() - 0.5) * reach * S, (Math.random() - 0.5) * reach * S));
+      pts.push(cur);
+    }
+    crackGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
+  }
+}
+
+function triggerContainmentShatter() {
+  state.isShattered = true;
+  state.screenShake = 1.5;
+  sfx.playGlassShatter();
+
+  const wall = vesselGroup.getObjectByName('mainGlassWall');
+  if (wall) wall.visible = false;
+  crackGroup.visible = false;
+
+  const S = state.worldScale;
+  const def = getActiveVesselWorldMetrics();
+  if (corkLidMesh) {
+    state.particles.push({ mesh: corkLidMesh, vel: new THREE.Vector3((Math.random() - 0.5) * 4 * S, 12 * S, (Math.random() - 0.5) * 4 * S), rotVel: new THREE.Vector3(0.08, 0.06, 0.1), life: 2.8, isShard: true });
+  }
+  const shardGeo = new THREE.ConeGeometry(0.35 * S, 0.75 * S, 3);
+  shardGeo.scale(1, 0.15, 1);
+  for (let i = 0; i < 75; i++) {
+    const y = def.bottomY + 0.5 * S + Math.random() * (def.topY - def.bottomY - 0.5 * S);
+    const r = def.getRadiusAtY(y);
+    const a = Math.random() * Math.PI * 2;
+    const shard = new THREE.Mesh(shardGeo, glassMaterial);
+    shard.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    shard.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    fxGroup.add(shard);
+    state.particles.push({
+      mesh: shard,
+      vel: new THREE.Vector3(Math.cos(a), 0.35 + Math.random() * 0.5, Math.sin(a)).normalize().multiplyScalar((5 + Math.random() * 8) * S),
+      rotVel: new THREE.Vector3(Math.random() * 0.2, Math.random() * 0.2, Math.random() * 0.2),
+      life: 2.4, isShard: true,
+    });
+  }
+  state.player.vel.set(0, 5.5 * S, 0);
+  setTimeout(handleVictory, 1450);
+}
+
+/* ----------------------------------------------------------------------------
+   11. FEEDING, PARTICLES & FLOATING TEXT
+---------------------------------------------------------------------------- */
+function spawnParticleBurst(pos, hex, count = 8, scaleRef = 1.0) {
+  const r = Math.max(0.04, scaleRef * 0.14);
+  const geo = new THREE.SphereGeometry(r, 6, 6);
   const mat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.9 });
+  const sp = Math.max(1.5, scaleRef * 6);
   for (let i = 0; i < count; i++) {
-    const mesh = new THREE.Mesh(sharedSphereGeo, mat);
-    mesh.scale.setScalar(0.18 + Math.random() * 0.22);
-    mesh.position.set(x, y, z);
-    worldGroup.add(mesh);
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    const sp = (0.35 + Math.random() * 0.85) * speed;
-    game.particles.push({
-      mesh,
-      vx: Math.sin(phi) * Math.cos(theta) * sp,
-      vy: Math.cos(phi) * sp,
-      vz: Math.sin(phi) * Math.sin(theta) * sp,
-      life: 0.55 + Math.random() * 0.4,
-      maxLife: 0.95,
+    const m = new THREE.Mesh(geo, mat);
+    m.position.copy(pos);
+    fxGroup.add(m);
+    state.particles.push({
+      mesh: m,
+      vel: new THREE.Vector3((Math.random() - 0.5) * sp, (Math.random() - 0.2) * sp, (Math.random() - 0.5) * sp),
+      life: 0.45 + Math.random() * 0.3,
     });
   }
 }
 
-/* ============================================================================
-   INPUT CONTROLS (MOBILE MULTI-TOUCH JOYSTICK + UP/DOWN + DESKTOP 3D)
-============================================================================ */
+function spawnPulseRing(pos, maxR, hex) {
+  const geo = new THREE.RingGeometry(0.18, 0.32, 28);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: hex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+  m.position.copy(pos);
+  fxGroup.add(m);
+  state.particles.push({ mesh: m, vel: new THREE.Vector3(), life: 0.36, maxLife: 0.36, isRing: true, maxScale: maxR * 2.6 });
+}
+
+function spawnFloatingText(text, worldPos, color = '#34d399') {
+  const v = worldPos.clone().project(camera);
+  if (v.z > 1) return;
+  const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+  const y = (-(v.y * 0.5) + 0.5) * window.innerHeight;
+  const el = document.createElement('div');
+  el.className = 'float-pop';
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.style.color = color;
+  el.textContent = text;
+  document.getElementById('floatingLabels').appendChild(el);
+  requestAnimationFrame(() => {
+    el.style.transform = 'translate(-50%, -44px)';
+    el.style.opacity = '0';
+  });
+  setTimeout(() => el.remove(), 700);
+}
+
+function consumePlanktonMote(idx) {
+  const m = state.planktonCloud[idx];
+  if (!m) return;
+  sfx.playEat(600 + (state.player.frenzyCount % 12) * 32);
+  gainBiomassAndDna(m.biomassValue, m.dnaType, new THREE.Vector3(m.x, m.y, m.z), true);
+  spawnOrRecyclePlanktonMote(idx, true);
+  if (planktonInstancedMesh.instanceColor) planktonInstancedMesh.instanceColor.needsUpdate = true;
+}
+
+function consumeCreature(idx) {
+  const c = state.creatures[idx];
+  if (!c) return;
+  const pos = c.mesh.position.clone();
+  const bonusMap = { micro_prey: 0.005, prey: 0.011, rival: 0.022, stalker: 0.036, canopy_predator: 0.055, crown_apex: 0.09 };
+  const bioGain = Math.max(4, Number((state.player.breachThreshold * (bonusMap[c.role] || 0.012)).toFixed(1)));
+  const roleRespawn = c.role;
+  creatureGroup.remove(c.mesh);
+  state.creatures.splice(idx, 1);
+
+  state.stats.eaten++;
+  if (roleRespawn === 'stalker' || roleRespawn === 'canopy_predator' || roleRespawn === 'crown_apex') {
+    state.stats.predatorsEaten++;
+  }
+  sfx.playEat(370);
+  spawnParticleBurst(pos, 0xf43f5e, 9, state.player.visualScale);
+  gainBiomassAndDna(bioGain, c.dnaType, pos, false);
+
+  setTimeout(() => { if (state.mode === 'play' && !state.isShattered) spawnAICreature(roleRespawn, true); }, 1100);
+}
+
+function gainBiomassAndDna(amount, dnaType, worldPos, isPlankton) {
+  const p = state.player;
+  p.frenzyCount = Math.min(25, p.frenzyCount + 1);
+  p.frenzyTimer = 2.6;
+  const mult = p.frenzyCount >= 16 ? 1.8 : (p.frenzyCount >= 8 ? 1.35 : 1.0);
+  const boosted = Number((amount * mult).toFixed(2));
+  p.biomass += boosted;
+  if (!isPlankton || p.frenzyCount % 5 === 0) p.dna[dnaType] = (p.dna[dnaType] || 1) + 1;
+  // Restrained healing so predators remain genuinely lethal!
+  p.hp = Math.min(p.maxHp, p.hp + (isPlankton ? 0.35 : 5.5));
+  p.energy = Math.min(100, p.energy + (isPlankton ? 2.2 : 9));
+
+  if (worldPos && (!isPlankton || p.frenzyCount % 5 === 1)) {
+    const col = dnaType === 'red' ? '#fb7185' : (dnaType === 'teal' ? '#2dd4bf' : '#c084fc');
+    spawnFloatingText(`+${boosted < 1 ? boosted.toFixed(1) : Math.round(boosted)} Mass`, worldPos, col);
+  }
+  updatePlayerScaleAndEpoch();
+  updateHUD();
+}
+
+/* ----------------------------------------------------------------------------
+   12. MOBILE-FIRST MULTI-TOUCH + DESKTOP 3D INPUTS
+---------------------------------------------------------------------------- */
 const keys = new Set();
 const input = {
-  joyId: null,
-  joyOX: 0, joyOY: 0,
-  joyX: 0, joyY: 0,
-  joyDx: 0, joyDy: 0,
-  orbitId: null,
-  orbitLastX: 0, orbitLastY: 0,
-  orbitStartX: 0, orbitStartY: 0,
-  orbitDragged: false,
-  upPressed: false,
-  downPressed: false,
+  joyId: null, joyOX: 0, joyOY: 0, joyX: 0, joyY: 0, joyDx: 0, joyDy: 0,
+  orbitId: null, orbitLX: 0, orbitLY: 0, orbitSX: 0, orbitSY: 0, orbitDragged: false,
+  up: false, down: false, sprint: false,
 };
 
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (['w', 'a', 's', 'd', 'e', 'q', 'c', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'shift'].includes(k)) {
+  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'c', 'shift'].includes(k)) {
     keys.add(k);
-    if (k === ' ' && game.mode === 'play') e.preventDefault();
+    if (k === ' ' && state.mode === 'play') e.preventDefault();
   }
-  if (k === 'f' || k === 'enter') {
-    if (game.mode === 'play') triggerAbility();
+  if (k === 'e') triggerPrimaryAttack();
+  if (k === 'q') triggerSpecialSkill();
+  if (k === 'm' && (state.mode === 'play' || state.mode === 'evo')) {
+    if (state.mode === 'play') openEvolutionModal();
+    else closeEvolutionModal();
   }
+  if (k === 'h' && state.mode === 'play') toggleHudCollapse();
   if (k === 'p' || k === 'escape') {
-    if (game.mode === 'play') togglePause(true);
-    else if (game.mode === 'pause') togglePause(false);
+    if (state.mode === 'play') togglePause(true);
+    else if (state.mode === 'pause') togglePause(false);
+    else if (state.mode === 'evo') closeEvolutionModal();
   }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 renderer.domElement.addEventListener('wheel', (e) => {
-  if (game.mode === 'play') {
-    game.camDist = Math.max(8, Math.min(28, game.camDist + e.deltaY * 0.01));
-  } else if (game.mode === 'builder') {
-    game.builderDist = Math.max(30, Math.min(82, game.builderDist + e.deltaY * 0.025));
-  }
+  if (state.mode === 'play') state.camZoomMult = Math.max(0.55, Math.min(2.2, state.camZoomMult + e.deltaY * 0.0008));
+  else if (state.mode === 'builder') state.builderDist = Math.max(140, Math.min(620, state.builderDist + e.deltaY * 0.25));
 }, { passive: true });
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
   sfx.init();
-  if (game.mode === 'builder') {
+  if (state.mode === 'builder') {
     input.orbitId = e.pointerId;
-    input.orbitLastX = e.clientX;
-    input.orbitLastY = e.clientY;
-    input.orbitStartX = e.clientX;
-    input.orbitStartY = e.clientY;
+    input.orbitLX = input.orbitSX = e.clientX;
+    input.orbitLY = input.orbitSY = e.clientY;
     input.orbitDragged = false;
     return;
   }
-  if (game.mode !== 'play') return;
+  if (state.mode !== 'play') return;
 
   if (e.pointerType === 'touch') {
-    // Left 58% of screen = Floating 3D horizontal movement joystick; Right side = 3D Camera Orbit!
-    if (e.clientX < window.innerWidth * 0.58 && input.joyId === null) {
+    if (e.clientX < window.innerWidth * 0.56 && input.joyId === null) {
       input.joyId = e.pointerId;
-      input.joyOX = e.clientX;
-      input.joyOY = e.clientY;
-      input.joyX = e.clientX;
-      input.joyY = e.clientY;
-      input.joyDx = 0;
-      input.joyDy = 0;
+      input.joyOX = input.joyX = e.clientX;
+      input.joyOY = input.joyY = e.clientY;
+      input.joyDx = input.joyDy = 0;
     } else if (input.orbitId === null) {
       input.orbitId = e.pointerId;
-      input.orbitLastX = e.clientX;
-      input.orbitLastY = e.clientY;
+      input.orbitLX = input.orbitSX = e.clientX;
+      input.orbitLY = input.orbitSY = e.clientY;
       input.orbitDragged = false;
     }
   } else {
-    // Desktop mouse: drag to orbit camera, quick click triggers Ability!
+    if (e.button === 2) { triggerSpecialSkill(); return; }
     input.orbitId = e.pointerId;
-    input.orbitLastX = e.clientX;
-    input.orbitLastY = e.clientY;
-    input.orbitStartX = e.clientX;
-    input.orbitStartY = e.clientY;
+    input.orbitLX = input.orbitSX = e.clientX;
+    input.orbitLY = input.orbitSY = e.clientY;
     input.orbitDragged = false;
   }
 });
 
 window.addEventListener('pointermove', (e) => {
   if (e.pointerId === input.joyId) {
-    const dx = e.clientX - input.joyOX;
-    const dy = e.clientY - input.joyOY;
-    const maxR = 54;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 4) {
-      const cl = Math.min(dist, maxR);
-      input.joyX = input.joyOX + (dx / dist) * cl;
-      input.joyY = input.joyOY + (dy / dist) * cl;
-      input.joyDx = (dx / dist) * (cl / maxR);
-      input.joyDy = (dy / dist) * (cl / maxR);
+    const dx = e.clientX - input.joyOX, dy = e.clientY - input.joyOY;
+    const maxR = 52;
+    const d = Math.hypot(dx, dy);
+    if (d > 4) {
+      const cl = Math.min(d, maxR);
+      input.joyX = input.joyOX + (dx / d) * cl;
+      input.joyY = input.joyOY + (dy / d) * cl;
+      input.joyDx = (dx / d) * (cl / maxR);
+      input.joyDy = (dy / d) * (cl / maxR);
     } else {
-      input.joyDx = 0;
-      input.joyDy = 0;
+      input.joyDx = input.joyDy = 0;
     }
   }
   if (e.pointerId === input.orbitId) {
-    const dx = e.clientX - input.orbitLastX;
-    const dy = e.clientY - input.orbitLastY;
-    if (Math.hypot(e.clientX - input.orbitStartX, e.clientY - input.orbitStartY) > 7) {
-      input.orbitDragged = true;
-    }
-    input.orbitLastX = e.clientX;
-    input.orbitLastY = e.clientY;
-
-    if (game.mode === 'play') {
-      game.camYaw -= dx * 0.0068;
-      game.camPitch = Math.max(-0.55, Math.min(0.85, game.camPitch + dy * 0.0055));
-    } else if (game.mode === 'builder') {
-      game.builderYaw -= dx * 0.0075;
-      game.builderPitch = Math.max(0.05, Math.min(0.95, game.builderPitch + dy * 0.0055));
+    const dx = e.clientX - input.orbitLX, dy = e.clientY - input.orbitLY;
+    if (Math.hypot(e.clientX - input.orbitSX, e.clientY - input.orbitSY) > 7) input.orbitDragged = true;
+    input.orbitLX = e.clientX; input.orbitLY = e.clientY;
+    if (state.mode === 'play') {
+      state.camYaw -= dx * 0.0068;
+      state.camPitch = Math.max(-0.42, Math.min(0.88, state.camPitch + dy * 0.0055));
+    } else if (state.mode === 'builder') {
+      state.builderYaw -= dx * 0.007;
+      state.builderPitch = Math.max(0.05, Math.min(0.95, state.builderPitch + dy * 0.0055));
     }
   }
 });
 
 function releasePointer(e) {
-  if (e.pointerId === input.joyId) {
-    input.joyId = null;
-    input.joyDx = 0;
-    input.joyDy = 0;
-  }
+  if (e.pointerId === input.joyId) { input.joyId = null; input.joyDx = input.joyDy = 0; }
   if (e.pointerId === input.orbitId) {
     if (!input.orbitDragged) {
-      if (game.mode === 'play' && e.pointerType !== 'touch') {
-        triggerAbility();
-      } else if (game.mode === 'builder' && !game.builder.watchMode) {
-        placeSelectedBuilderItem();
-      }
+      if (state.mode === 'play' && e.pointerType !== 'touch') triggerPrimaryAttack();
+      else if (state.mode === 'builder' && !state.builder.watchMode) placeBuilderSelection();
     }
     input.orbitId = null;
   }
@@ -1289,1250 +1834,1047 @@ function releasePointer(e) {
 window.addEventListener('pointerup', releasePointer);
 window.addEventListener('pointercancel', releasePointer);
 
-// Tactile UP / DOWN / ABILITY buttons (multi-touch friendly!)
-function bindHoldBtn(id, prop) {
+function bindHold(id, key) {
   const el = document.getElementById(id);
-  el.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    sfx.init();
-    input[prop] = true;
-    el.classList.add('pressed');
-  });
-  const up = () => { input[prop] = false; el.classList.remove('pressed'); };
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointerleave', up);
-  el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerdown', (e) => { e.stopPropagation(); sfx.init(); input[key] = true; el.classList.add('pressed'); });
+  const end = () => { input[key] = false; el.classList.remove('pressed'); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointerleave', end);
+  el.addEventListener('pointercancel', end);
 }
-bindHoldBtn('upBtn', 'upPressed');
-bindHoldBtn('downBtn', 'downPressed');
+bindHold('upBtn', 'up');
+bindHold('downBtn', 'down');
+bindHold('surgeBtn', 'sprint');
 
-document.getElementById('abilityBtn').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  sfx.init();
-  if (game.mode === 'play') triggerAbility();
-});
+document.getElementById('attackBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); sfx.init(); triggerPrimaryAttack(); });
+document.getElementById('skillBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); sfx.init(); triggerSpecialSkill(); });
 
-function drawJoystickOverlay() {
+function drawJoystick() {
   jctx.clearRect(0, 0, joyCanvas.width, joyCanvas.height);
-  if (input.joyId === null || game.mode !== 'play') return;
+  if (input.joyId === null || state.mode !== 'play') return;
   jctx.save();
   jctx.strokeStyle = 'rgba(167, 243, 208, 0.45)';
   jctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
   jctx.lineWidth = 2;
-  jctx.beginPath();
-  jctx.arc(input.joyOX, input.joyOY, 52, 0, Math.PI * 2);
-  jctx.fill();
-  jctx.stroke();
-
-  jctx.fillStyle = 'rgba(110, 231, 183, 0.78)';
-  jctx.beginPath();
-  jctx.arc(input.joyX, input.joyY, 21, 0, Math.PI * 2);
-  jctx.fill();
+  jctx.beginPath(); jctx.arc(input.joyOX, input.joyOY, 52, 0, Math.PI * 2); jctx.fill(); jctx.stroke();
+  jctx.fillStyle = 'rgba(110, 231, 183, 0.8)';
+  jctx.beginPath(); jctx.arc(input.joyX, input.joyY, 21, 0, Math.PI * 2); jctx.fill();
   jctx.restore();
 }
 
-/* ============================================================================
-   SPAWNING & STARTING A 3D TERRARIUM LEVEL
-============================================================================ */
-function startLevel(levelIndex, customLevelObj = null) {
-  const lvl = customLevelObj || CAMPAIGN_LEVELS[levelIndex];
-  game.level = lvl;
-  game.isCustomRun = !!customLevelObj;
-  game.mode = 'play';
-  game.time = 0;
-  game.runTime = 0;
-  game.tidePhase = 0;
-  game.eventTimer = 15;
-  game.shake = 0;
-  game.camYaw = 0;
-  game.camPitch = 0.24;
-  game.camDist = 11.5;
-  game.creatures = [];
-  game.foods = [];
-  game.particles = [];
-  game.hazards = [];
-  game.announcedApex = false;
-  game.lastZone = 'low';
-  game.stats = { eaten: 0, predatorsEaten: 0, peakStage: 1, maxAlt: 0 };
+/* ----------------------------------------------------------------------------
+   13. BIO-SONAR RADAR RENDERER
+---------------------------------------------------------------------------- */
+function renderBioSonar() {
+  const c = document.getElementById('sonarCanvas');
+  if (!c) return;
+  const g = c.getContext('2d');
+  const w = c.width, h = c.height, cx = w / 2, cy = h / 2, R = cx - 5;
+  g.clearRect(0, 0, w, h);
 
-  build3DTerrariumEnvironment(lvl, customLevelObj ? saveData.custom.items : null);
+  const p = state.player;
+  const def = getActiveVesselWorldMetrics();
+  const wallR = def.getRadiusAtY(p.pos.y);
+  const range = Math.min(wallR * 1.18, Math.max(36, p.visualScale * 42));
+  document.getElementById('sonarRangeLbl').textContent = `${Math.round(range)}u`;
 
-  // Spawn player at safe bottom substrate floor!
-  game.player = {
-    pos: new THREE.Vector3(0, 2.4, 6),
-    vel: new THREE.Vector3(),
-    yaw: Math.PI,
-    pitch: 0,
-    r: STAGE_RADII[1],
-    stage: 1,
-    xp: 0,
-    hp: 100,
-    maxHp: 100,
-    speedBase: 10.5,
-    vertSpeed: 8.6,
-    bite: 1.0,
-    armor: 0.0,
-    regen: 1.0,
-    stealth: 1.0,
-    waterAff: 1.08,
-    landAff: 1.0,
-    heatResist: false,
-    sealDmg: 1.0,
-    name: lvl.starterName,
-    hex: lvl.starterColor,
-    lineage: [lvl.starterName],
-    diet: { chloro: 0, swift: 0, toxin: 0, chitin: 0 },
-    morph: { tail: 'cilia' },
-    ability: { name: 'Burst', icon: '💨', type: 'dash', cd: 2.2, power: 1.25 },
-    abCooldown: 0,
-    dashTimer: 0,
-    shieldTimer: 0,
-    invulnTimer: 2.0,
-    chompTimer: 0,
-    phase: 0,
-    mesh: null,
+  g.strokeStyle = 'rgba(16, 185, 129, 0.2)';
+  g.lineWidth = 1;
+  [0.33, 0.66, 1.0].forEach(f => { g.beginPath(); g.arc(cx, cy, R * f, 0, Math.PI * 2); g.stroke(); });
+
+  const toR = (wx, wz) => {
+    // Rotate radar relative to camera yaw so "up" on radar matches screen forward!
+    const rx = wx - p.pos.x, rz = wz - p.pos.z;
+    const cosY = Math.cos(state.camYaw), sinY = Math.sin(state.camYaw);
+    const sx = (rx * cosY - rz * sinY) / range;
+    const sy = (rx * sinY + rz * cosY) / range;
+    return { x: cx + sx * R, y: cy + sy * R, d: Math.hypot(sx, sy) };
   };
-  rebuildPlayerMesh();
 
-  // Populate Stratified 3D Ecosystem!
-  for (let i = 0; i < 66; i++) spawnFood3D(lvl);
+  // Vessel boundary
+  const vc = toR(0, 0);
+  g.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+  g.lineWidth = 1.6;
+  g.beginPath(); g.arc(vc.x, vc.y, (wallR / range) * R, 0, Math.PI * 2); g.stroke();
 
-  const counts = { 1: 12, 2: 9, 3: 6, 4: 3, 5: 1 };
-  for (let tier = 1; tier <= 5; tier++) {
-    const specs = lvl.species[tier];
-    if (!specs || !specs.length) continue;
-    for (let i = 0; i < counts[tier]; i++) {
-      spawnCreature3D(lvl, tier, specs[i % specs.length]);
+  // Bloom Hotspots
+  g.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+  state.bloomHotspots.forEach(b => {
+    const pt = toR(b.x, b.z);
+    if (pt.d < 0.94) { g.beginPath(); g.arc(pt.x, pt.y, 3.8, 0, Math.PI * 2); g.stroke(); }
+  });
+
+  // Creatures (Green = Edible, Amber = Rival, Red = Predator!)
+  state.creatures.forEach(cr => {
+    const pt = toR(cr.mesh.position.x, cr.mesh.position.z);
+    if (pt.d < 0.95) {
+      const edible = cr.scale <= p.visualScale * 0.86;
+      const danger = cr.scale > p.visualScale * 1.18;
+      g.fillStyle = edible ? '#10b981' : (danger ? '#f43f5e' : '#f59e0b');
+      g.beginPath(); g.arc(pt.x, pt.y, danger ? 3.0 : 2.1, 0, Math.PI * 2); g.fill();
     }
+  });
+
+  // Player center dot
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.arc(cx, cy, 3.2, 0, Math.PI * 2); g.fill();
+}
+
+/* ----------------------------------------------------------------------------
+   14. LEVEL LOADER, LIGHTING & VICTORY/DEFEAT
+---------------------------------------------------------------------------- */
+function setLightingMode(mode) {
+  state.lightingMode = mode;
+  if (mode === 'day') {
+    scene.background.setHex(0x07131e); scene.fog.color.setHex(0x07131e);
+    ambientLight.intensity = 0.86; dirLight.color.setHex(0xfffbeb); dirLight.intensity = 1.4; growSpotLight.intensity = 0;
+  } else if (mode === 'sunset') {
+    scene.background.setHex(0x1f0f14); scene.fog.color.setHex(0x1f0f14);
+    ambientLight.intensity = 0.68; dirLight.color.setHex(0xf97316); dirLight.intensity = 1.7; growSpotLight.intensity = 0;
+  } else if (mode === 'night') {
+    scene.background.setHex(0x040710); scene.fog.color.setHex(0x040710);
+    ambientLight.intensity = 0.45; dirLight.color.setHex(0x818cf8); dirLight.intensity = 0.65; growSpotLight.intensity = 0;
+  } else {
+    scene.background.setHex(0x110a22); scene.fog.color.setHex(0x110a22);
+    ambientLight.intensity = 0.55; dirLight.color.setHex(0xe879f9); dirLight.intensity = 0.6; growSpotLight.intensity = 2.4;
   }
+}
+
+function loadLevel(lvlNum, customObj = null) {
+  const lvl = customObj || CAMPAIGN_LEVELS.find(l => l.level === lvlNum) || CAMPAIGN_LEVELS[0];
+  state.mode = 'play';
+  state.campaignLevel = lvl.level || 99;
+  state.isCustomRun = !!customObj;
+  state.difficulty = lvl.difficulty || 1.15;
+  state.vesselId = lvl.vesselId;
+  state.worldScale = lvl.worldScale || 34;
+  state.waterPct = lvl.waterPct !== undefined ? lvl.waterPct : 50;
+  state.hasTide = !!lvl.hasTide;
+  state.hasHeat = !!lvl.hasHeat;
+  state.glassMaxHp = lvl.glassMaxHp || 1100;
+  state.glassHp = state.glassMaxHp;
+  state.isShattered = false;
+  state.runTime = 0;
+  state.tidePhase = 0;
+  state.camYaw = 0;
+  state.camPitch = 0.28;
+  state.camZoomMult = 1.0;
+  state.stats = { eaten: 0, predatorsEaten: 0, maxAltPct: 0 };
+
+  const p = state.player;
+  p.breachThreshold = lvl.breachBiomass || 1000;
+  p.biomass = 12;
+  p.stage = 1;
+  p.visualScale = 0.14;
+  p.maxHp = 100;
+  p.hp = 100;
+  p.energy = 100;
+  p.dna = { red: 1, teal: 1, purple: 1 };
+  p.mutationPoints = 1;
+  p.invulnTimer = 2.2;
+  p.frenzyCount = 0;
+  p.frenzyTimer = 0;
+
+  state.layers = lvl.layers.map(l => ({ ...l }));
+  clearGroup(decorGroup);
+  clearGroup(fxGroup);
+  state.decorObjects = [];
+  state.particles = [];
+
+  setLightingMode(lvl.lighting || 'day');
+  rebuildVesselMesh();
+  rebuildSubstrateMeshes();
+  (lvl.decor || []).forEach(d => spawnDecorItem(d.id, d.x, d.z, d.scale || 18));
+
+  const startFloorY = getTopSurfaceYAtXZ(0, 0);
+  p.pos.set(0, startFloorY + 0.16, 0);
+  p.vel.set(0, 0, 0);
+  playerGroup.visible = true;
+  rebuildPlayerOrganismMesh();
+  populateEcosystemForCurrentScale();
 
   hideAllOverlays();
   document.getElementById('hud').classList.remove('hidden');
-  updateHud();
-  showToast(`Entered ${lvl.name} — Grow low, ascend higher, break the top lid!`, 'info');
+  applyHudCollapseState();
+  updateHUD();
+  showToast(`Spawned at 16 μm in ${lvl.title} — Stay low early & survive!`, 'info');
 }
 
-function rebuildPlayerMesh() {
-  if (game.player.mesh) worldGroup.remove(game.player.mesh);
-  game.player.mesh = buildOrganismMesh(game.player, true);
-  game.player.mesh.position.copy(game.player.pos);
-  worldGroup.add(game.player.mesh);
-}
-
-function spawnFood3D(lvl, nearPos = null, forcedEss = null) {
-  const list = lvl.species[0];
-  let spec = list[Math.floor(Math.random() * list.length)];
-  if (forcedEss) {
-    spec = list.find(s => s.ess === forcedEss) || { name: 'Essence', ess: forcedEss, hex: ESSENCES[forcedEss].hex, r: 0.44 };
-  }
-  let x, y, z;
-  if (nearPos) {
-    x = nearPos.x + (Math.random() - 0.5) * 5;
-    y = nearPos.y + (Math.random() - 0.5) * 4;
-    z = nearPos.z + (Math.random() - 0.5) * 5;
-  } else {
-    // Rich food distribution across low (safe), mid (2x XP), and high (3x XP)!
-    const roll = Math.random();
-    y = roll < 0.5 ? (1.8 + Math.random() * 13) : (roll < 0.82 ? (15 + Math.random() * 16) : (31 + Math.random() * 12));
-    const lim = maxRadiusAtY(lvl.vessel, y) - 2.4;
-    const ang = Math.random() * Math.PI * 2;
-    const rad = Math.sqrt(Math.random()) * lim;
-    x = Math.cos(ang) * rad;
-    z = Math.sin(ang) * rad;
-  }
-  const pos = new THREE.Vector3(x, y, z);
-  clamp3DToVessel(lvl.vessel, pos, 0.8);
-
-  const zoneMult = pos.y > 31 ? 2.2 : (pos.y > 15 ? 1.5 : 1.0);
-  const r = (spec.r || 0.44) * (zoneMult > 1.8 ? 1.25 : 1.0);
-  const mesh = new THREE.Mesh(
-    sharedSphereGeo,
-    new THREE.MeshStandardMaterial({ color: spec.hex, emissive: spec.hex, emissiveIntensity: 0.65, roughness: 0.2 })
-  );
-  mesh.scale.setScalar(r);
-  mesh.position.copy(pos);
-  worldGroup.add(mesh);
-
-  game.foods.push({
-    pos,
-    vel: new THREE.Vector3((Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.1),
-    r,
-    ess: spec.ess,
-    hex: spec.hex,
-    xp: Math.round((9 + Math.random() * 4) * zoneMult),
-    phase: Math.random() * Math.PI * 2,
-    mesh,
-  });
-}
-
-function spawnCreature3D(lvl, tier, spec) {
-  const yMin = spec.yMin !== undefined ? spec.yMin : Math.max(2, (tier - 1) * 8);
-  const yMax = spec.yMax !== undefined ? spec.yMax : Math.min(TANK_H - 3, tier * 9 + 6);
-  let pos = new THREE.Vector3();
-  for (let attempt = 0; attempt < 24; attempt++) {
-    const y = yMin + Math.random() * Math.max(2, yMax - yMin);
-    const lim = maxRadiusAtY(lvl.vessel, y) - spec.r - 2;
-    const ang = Math.random() * Math.PI * 2;
-    const rad = (tier === 5 ? 0.35 : Math.sqrt(Math.random())) * lim;
-    pos.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
-    if (!game.player || pos.distanceTo(game.player.pos) > (tier >= 2 ? 12 : 6)) break;
-  }
-  clamp3DToVessel(lvl.vessel, pos, spec.r);
-
-  const cr = {
-    pos,
-    vel: new THREE.Vector3(),
-    yaw: Math.random() * Math.PI * 2,
-    tier,
-    name: spec.name,
-    ess: spec.ess,
-    hex: spec.hex,
-    r: spec.r,
-    baseSpeed: spec.speed || (5.5 + tier * 1.1),
-    yMin,
-    yMax,
-    habitat: spec.habitat || 'both',
-    hp: tier * 36,
-    maxHp: tier * 36,
-    morph: {
-      tail: spec.tail || null,
-      fins: !!spec.fins,
-      legs: spec.legs || 0,
-      shell: !!spec.shell,
-      plates: spec.plates || (spec.shell ? 4 : 0),
-      mandibles: !!spec.mandibles,
-      spikes: !!spec.spikes,
-      fronds: !!spec.fronds,
-      horn: !!spec.horn,
-      wings: !!spec.wings,
-      crown: !!spec.crown,
-      segments: spec.segments || 0,
-      glow: spec.glow || null,
-    },
-    aiTimer: Math.random() * 2,
-    wanderDir: new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.4, Math.random() - 0.5).normalize(),
-    poisonTimer: 0,
-    stunTimer: 0,
-    chompTimer: 0,
-    phase: Math.random() * Math.PI * 2,
-    mesh: null,
-  };
-  cr.mesh = buildOrganismMesh(cr, false);
-  cr.mesh.position.copy(cr.pos);
-  worldGroup.add(cr.mesh);
-  game.creatures.push(cr);
-}
-
-/* ============================================================================
-   PLAYER ABILITY & DIET-DRIVEN EVOLUTION
-============================================================================ */
-function triggerAbility() {
-  const p = game.player;
-  if (!p || p.abCooldown > 0) return;
-
-  const ab = p.ability;
-  p.abCooldown = ab.cd;
-  sfx.dash();
-
-  const fwd = new THREE.Vector3(Math.sin(p.yaw), Math.sin(p.pitch) * 0.7, Math.cos(p.yaw)).normalize();
-
-  if (ab.type === 'dash' || ab.type === 'ram') {
-    p.dashTimer = ab.type === 'ram' ? 0.44 : 0.32;
-    const boost = (ab.type === 'ram' ? 24 : 19) * ab.power * 0.75;
-    p.vel.copy(fwd).multiplyScalar(boost);
-    if (input.upPressed || keys.has(' ') || keys.has('e')) p.vel.y = Math.max(p.vel.y, boost * 0.75);
-    burstParticles3D(p.pos.x, p.pos.y, p.pos.z, ab.type === 'ram' ? 0xfbbf24 : 0x38bdf8, 14, 10);
-  } else if (ab.type === 'heal') {
-    p.hp = Math.min(p.maxHp, p.hp + ab.power);
-    burstParticles3D(p.pos.x, p.pos.y, p.pos.z, 0x4ade80, 16, 8);
-    showToast(`🌿 +${Math.round(ab.power)} Vitality restored!`, 'prey');
-    for (const c of game.creatures) {
-      if (c.pos.distanceTo(p.pos) < p.r + 9) {
-        const push = c.pos.clone().sub(p.pos).normalize();
-        c.vel.addScaledVector(push, 14);
-        c.stunTimer = Math.max(c.stunTimer, 0.8);
-      }
-    }
-  } else if (ab.type === 'venom') {
-    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.34, depthWrite: false });
-    const cloud = new THREE.Mesh(sharedSphereGeo, cloudMat);
-    const rad = p.r * 2.3 + 2.0;
-    cloud.scale.setScalar(rad);
-    cloud.position.copy(p.pos);
-    worldGroup.add(cloud);
-    game.hazards.push({ pos: p.pos.clone(), r: rad, life: 3.6, maxLife: 3.6, power: ab.power, mesh: cloud });
-    p.dashTimer = 0.22;
-    p.vel.addScaledVector(fwd, 14);
-    burstParticles3D(p.pos.x, p.pos.y, p.pos.z, 0xfb7185, 14, 9);
-  } else if (ab.type === 'shield') {
-    p.shieldTimer = ab.power;
-    p.dashTimer = 0.22;
-    p.vel.addScaledVector(fwd, 13);
-    burstParticles3D(p.pos.x, p.pos.y, p.pos.z, 0xfbbf24, 14, 9);
-    showToast('🛡 Armored Shell active!', 'gold');
-  }
-}
-
-function getSortedDiet(diet) {
-  return ESSENCE_KEYS.slice().sort((a, b) => (diet[b] || 0) - (diet[a] || 0));
-}
-
-function openEvolutionModal(nextStage) {
-  game.mode = 'evo';
-  sfx.evolve();
-  const p = game.player;
-  const pool = EVOLUTIONS[nextStage];
-  const ranked = getSortedDiet(p.diet);
-  const dominant = ranked[0];
-  const secondary = ranked[1];
-
-  const picks = [];
-  const domEvo = pool.find(e => e.essence === dominant);
-  if (domEvo) picks.push({ evo: domEvo, tag: '★ DIET MATCH', isMatch: true });
-  const secEvo = pool.find(e => e.essence === secondary && !picks.some(k => k.evo.id === e.id));
-  if (secEvo) picks.push({ evo: secEvo, tag: 'SECONDARY DNA', isMatch: false });
-  const rest = pool.filter(e => !picks.some(k => k.evo.id === e.id));
-  if (rest.length) picks.push({ evo: rest[Math.floor(Math.random() * rest.length)], tag: 'WILD MUTATION', isMatch: false });
-
-  document.getElementById('evoTitle').textContent = nextStage === 5
-    ? 'FINAL APEX EVOLUTION (Stage 5)'
-    : `Evolve to Stage ${nextStage}`;
-  document.getElementById('evoSubtitle').textContent = nextStage === 5
-    ? 'Ascend to the crown and shatter the Escape Lid!'
-    : 'Your diet unlocked specialized 3D body & vertical adaptations.';
-
-  const essInfo = ESSENCES[dominant];
-  const domBadge = document.getElementById('evoDominantBadge');
-  domBadge.textContent = `Dominant Diet: ${essInfo.icon} ${essInfo.name}`;
-  domBadge.style.color = essInfo.color;
-  domBadge.style.borderColor = essInfo.color + '88';
-
-  const container = document.getElementById('evoChoices');
-  container.innerHTML = '';
-
-  picks.forEach(({ evo, tag, isMatch }) => {
-    const eMeta = ESSENCES[evo.essence];
-    const card = document.createElement('button');
-    card.className = 'evo-choice' + (isMatch ? ' diet-match' : '');
-    card.innerHTML = `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-        <span class="badge" style="background:${eMeta.color}22; color:${eMeta.color}; border:1px solid ${eMeta.color}55;">
-          ${eMeta.icon} ${eMeta.name}
-        </span>
-        <span style="font-size:11px; font-weight:800; color:${isMatch ? '#fde68a' : '#8cb8ab'};">${tag}</span>
-      </div>
-      <div style="font-size:17px; font-weight:800; color:#ecfdf5;">${evo.name}</div>
-      <div style="font-size:12px; color:#b5dbd0; line-height:1.4; flex:1;">${evo.desc}</div>
-      <div style="padding:7px 9px; border-radius:10px; background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.08); font-size:12px;">
-        <div style="color:#a7f3d0; font-weight:700;">Ability: ${evo.ability.icon} ${evo.ability.name}</div>
-        ${isMatch ? '<div style="color:#fde68a; font-size:11px; margin-top:2px;">+15% Diet Synergy Bonus</div>' : ''}
-      </div>
-    `;
-    card.addEventListener('click', () => applyEvolution(nextStage, evo, isMatch));
-    container.appendChild(card);
-  });
-
-  document.getElementById('evoOverlay').classList.remove('hidden');
-}
-
-function applyEvolution(nextStage, evo, isMatch) {
-  const p = game.player;
-  const bonus = isMatch ? 1.15 : 1.0;
-
-  p.stage = nextStage;
-  p.r = STAGE_RADII[nextStage];
-  p.name = evo.name;
-  p.hex = ESSENCES[evo.essence].hex;
-  p.lineage.push(evo.name);
-  game.stats.peakStage = Math.max(game.stats.peakStage, nextStage);
-  p.morph = Object.assign({}, p.morph, evo.morph);
-
-  const st = evo.stats;
-  if (st.hp) p.maxHp += Math.round(st.hp * bonus);
-  p.hp = p.maxHp;
-  if (st.speed) p.speedBase *= (1 + (st.speed - 1) * 0.55);
-  if (st.vertSpeed) p.vertSpeed *= (1 + (st.vertSpeed - 1) * 0.55);
-  if (st.bite) p.bite *= (1 + (st.bite - 1) * 0.6 * bonus);
-  if (st.armor) p.armor = Math.min(0.68, Math.max(p.armor, st.armor));
-  if (st.regen) p.regen += st.regen * 0.55;
-  if (st.stealth) p.stealth = Math.min(p.stealth, st.stealth);
-  if (st.waterAff) p.waterAff = Math.max(p.waterAff, st.waterAff);
-  if (st.landAff) p.landAff = Math.max(p.landAff, st.landAff);
-  if (st.heatResist) p.heatResist = true;
-  if (st.sealDmg) p.sealDmg = Math.max(p.sealDmg, st.sealDmg * bonus);
-
-  p.ability = Object.assign({}, evo.ability);
-  p.abCooldown = 0;
-  p.invulnTimer = 2.0;
-
-  rebuildPlayerMesh();
-  game.camDist = 10.5 + nextStage * 2.2;
-
-  document.getElementById('evoOverlay').classList.add('hidden');
-  game.mode = 'play';
-  burstParticles3D(p.pos.x, p.pos.y, p.pos.z, p.hex, 24, 12);
-  updateHud();
-
-  if (nextStage === 2) {
-    showToast('▲ GROWTH SHIFT: Bottom micro-fauna are now PREY! Push into Mid-Layer!', 'prey');
-  } else if (nextStage === 3) {
-    showToast('▲ GROWTH SHIFT: Mid-layer hunters flee from you now!', 'prey');
-    if (!game.announcedApex) {
-      game.announcedApex = true;
-      const apex = game.creatures.find(c => c.tier === 5);
-      if (apex) {
-        sfx.apexAlert();
-        setTimeout(() => showToast(`⚠ CROWN ALERT: ${apex.name} above now hunts you!`, 'danger'), 1200);
-      }
-    }
-  } else if (nextStage === 4) {
-    showToast('▲ GROWTH SHIFT: Upper predators are now PREY! Climb toward the lid!', 'prey');
-  } else if (nextStage === 5) {
-    showToast(`💥 APEX BREAKOUT! Ascend to the top & smash the ${game.level.escapeName}!`, 'gold');
-  }
-}
-
-/* ============================================================================
-   FOOD CHAIN RULES & 3D SIMULATION LOOP
-============================================================================ */
-function isPlayerPreyOf(c, p) {
-  if (p.stage === 1 && c.tier >= 4) return false;
-  if (p.stage <= 2 && c.tier >= 5) return false;
-  if (c.poisonTimer > 0 && c.tier <= p.stage + 1) return false;
-  return c.tier > p.stage;
-}
-
-function canPlayerEat(p, c) {
-  if (c.tier < p.stage) return true;
-  if (c.tier === p.stage && (p.bite >= 1.25 || p.dashTimer > 0 || c.poisonTimer > 0 || c.hp <= c.maxHp * 0.5)) return true;
-  if (c.tier === p.stage + 1 && c.poisonTimer > 0 && p.bite >= 1.35) return true;
-  if (p.stage === 5 && c.tier === 5 && (p.bite >= 1.45 || c.hp < c.maxHp * 0.6)) return true;
-  return false;
-}
-
-function updatePlay3D(dt) {
-  const p = game.player;
-  const lvl = game.level;
-  game.time += dt;
-  game.runTime += dt;
-  if (game.shake > 0) game.shake = Math.max(0, game.shake - dt * 2.5);
-
-  // Live 3D Tide on Hybrid Paludarium
-  if (lvl.hasTide && game.waterMesh) {
-    game.tidePhase += dt * 0.35;
-    game.waterY = lvl.waterY + Math.sin(game.tidePhase) * 4.5;
-    game.waterMesh.position.y = game.waterY;
-  }
-
-  // Periodic Keeper Pellet Drop from top lid
-  game.eventTimer -= dt;
-  if (game.eventTimer <= 0) {
-    game.eventTimer = 17 + Math.random() * 9;
-    const dropPos = new THREE.Vector3((Math.random() - 0.5) * 14, TANK_H - 6, (Math.random() - 0.5) * 14);
-    for (let i = 0; i < 8; i++) spawnFood3D(lvl, dropPos);
-    showToast('🫧 Nutrients drifting down from the top lid!', 'gold');
-  }
-
-  if (p.abCooldown > 0) p.abCooldown = Math.max(0, p.abCooldown - dt);
-  if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
-  if (p.shieldTimer > 0) p.shieldTimer = Math.max(0, p.shieldTimer - dt);
-  if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
-  if (p.chompTimer > 0) p.chompTimer = Math.max(0, p.chompTimer - dt);
-
-  // Compute Horizontal Input (relative to camera yaw!) + Vertical Input (UP / DOWN)
-  let inX = 0, inZ = 0, inY = 0;
-  if (keys.has('w') || keys.has('arrowup')) inZ -= 1;
-  if (keys.has('s') || keys.has('arrowdown')) inZ += 1;
-  if (keys.has('a') || keys.has('arrowleft')) inX -= 1;
-  if (keys.has('d') || keys.has('arrowright')) inX += 1;
-
-  if (inX === 0 && inZ === 0 && (Math.abs(input.joyDx) > 0.04 || Math.abs(input.joyDy) > 0.04)) {
-    inX = input.joyDx;
-    inZ = input.joyDy;
-  }
-
-  if (keys.has(' ') || keys.has('e') || input.upPressed) inY += 1;
-  if (keys.has('shift') || keys.has('q') || keys.has('c') || input.downPressed) inY -= 1;
-
-  const sinY = Math.sin(game.camYaw);
-  const cosY = Math.cos(game.camYaw);
-  // Forward in camera view is (-sinY, -cosY), Right is (cosY, -sinY)
-  const moveX = inX * cosY + inZ * sinY;
-  const moveZ = -inX * sinY + inZ * cosY;
-
-  const inWater = p.pos.y <= game.waterY;
-  const habMult = inWater ? p.waterAff : p.landAff;
-  const hSpeed = p.speedBase * habMult * (p.dashTimer > 0 ? 1.6 : 1.0);
-  const vSpeed = p.vertSpeed * habMult * (p.dashTimer > 0 ? 1.45 : 1.0);
-
-  const accel = p.dashTimer > 0 ? 4.2 : 8.5;
-  p.vel.x += (moveX * hSpeed - p.vel.x) * Math.min(1, accel * dt);
-  p.vel.z += (moveZ * hSpeed - p.vel.z) * Math.min(1, accel * dt);
-  p.vel.y += (inY * vSpeed - p.vel.y) * Math.min(1, accel * dt);
-
-  // Hydrothermal / Bubble Vent Updrafts!
-  for (const v of game.vents) {
-    const hd = Math.hypot(p.pos.x - v.x, p.pos.z - v.z);
-    if (hd < v.r && p.pos.y < TANK_H - 4) {
-      p.vel.y += 18 * dt;
-      if (Math.random() < 0.3) burstParticles3D(v.x + (Math.random() - 0.5) * 2, p.pos.y, v.z + (Math.random() - 0.5) * 2, 0xbae6fd, 1, 5);
-    }
-  }
-
-  // Desert upper dome sun-heat challenge!
-  if (lvl.hasHeat && p.pos.y > 27 && !p.heatResist && p.shieldTimer <= 0) {
-    p.hp -= 5.2 * dt;
-  } else {
-    let regenRate = p.regen;
-    if (p.pos.y > 24 && p.morph.fronds) regenRate *= 2.0; // Sunlight boosts Flora!
-    p.hp = Math.min(p.maxHp, p.hp + regenRate * dt);
-  }
-
-  p.pos.addScaledVector(p.vel, dt);
-  clamp3DToVessel(lvl.vessel, p.pos, p.r);
-  game.stats.maxAlt = Math.max(game.stats.maxAlt, Math.round((p.pos.y / TANK_H) * 100));
-
-  // Altitude zone shift alerts!
-  const curZone = p.pos.y > 31 ? 'high' : (p.pos.y > 15 ? 'mid' : 'low');
-  if (curZone !== game.lastZone) {
-    game.lastZone = curZone;
-    if (curZone === 'mid' && p.stage <= 2) showToast('🟡 Entered Mid-Canopy Strata (2× XP · Tougher Hunters!)', 'gold');
-    if (curZone === 'high' && p.stage <= 3) showToast('🔴 Entered Upper Crown (3× XP · Apex Predator Territory!)', 'danger');
-  }
-
-  // Smooth 3D organism orientation toward velocity
-  const horizSp = Math.hypot(p.vel.x, p.vel.z);
-  if (horizSp > 0.6) {
-    const targetYaw = Math.atan2(p.vel.x, p.vel.z);
-    let diff = targetYaw - p.yaw;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    p.yaw += diff * Math.min(1, 10 * dt);
-  }
-  const targetPitch = Math.max(-0.55, Math.min(0.55, -p.vel.y * 0.045));
-  p.pitch += (targetPitch - p.pitch) * Math.min(1, 8 * dt);
-
-  p.mesh.position.copy(p.pos);
-  p.mesh.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
-  p.mesh.visible = !(p.invulnTimer > 0 && Math.floor(game.time * 16) % 2 === 0);
-  animateOrganismMesh(p, dt);
-
-  // Escape Seal Interaction at Top Ceiling!
-  const distSeal = Math.hypot(p.pos.x - game.seal.x, p.pos.y - game.seal.y, p.pos.z - game.seal.z);
-  if (game.seal.hitFlash > 0) game.seal.hitFlash = Math.max(0, game.seal.hitFlash - dt * 5);
-  const canBreach = p.stage >= 5 || (p.stage === 4 && (p.sealDmg >= 1.5 || p.dashTimer > 0));
-  if (game.seal.capMat) {
-    game.seal.capMat.color.setHex(game.seal.hitFlash > 0 ? 0xffffff : (canBreach ? 0x10b981 : 0xd97706));
-    game.seal.beaconMat.color.setHex(canBreach ? 0x34d399 : 0xfde047);
-    game.seal.mesh.rotation.y += dt * (canBreach ? 1.4 : 0.4);
-  }
-
-  if (distSeal < p.r + 5.8) {
-    if (canBreach) {
-      const rate = p.dashTimer > 0 ? 58 : 24;
-      game.seal.hp = Math.max(0, game.seal.hp - rate * p.sealDmg * dt);
-      game.seal.hitFlash = 1;
-      if (Math.random() < 0.3) {
-        sfx.crack();
-        game.shake = Math.max(game.shake, 0.55);
-        burstParticles3D(game.seal.x, game.seal.y - 1, game.seal.z, 0xfef08a, 5, 11);
-      }
-      if (game.seal.hp <= 0) {
-        handleVictory();
-        return;
-      }
-    } else if (Math.random() < 0.03) {
-      showToast('🔒 Too small to break the lid! Evolve to Stage 5 (or Stage 4 Horn/Acid)', 'gold');
-    }
-  }
-
-  // Eat 3D Foods
-  for (let i = game.foods.length - 1; i >= 0; i--) {
-    const f = game.foods[i];
-    f.phase += dt * 3;
-    f.pos.addScaledVector(f.vel, dt);
-    f.pos.y += Math.sin(f.phase) * 0.28 * dt;
-    clamp3DToVessel(lvl.vessel, f.pos, f.r);
-    f.mesh.position.copy(f.pos);
-
-    const d = p.pos.distanceTo(f.pos);
-    if (d < p.r + f.r + 2.2) {
-      f.pos.lerp(p.pos, Math.min(1, 8 * dt));
-      f.mesh.position.copy(f.pos);
-    }
-    if (d < p.r + f.r + 0.35) {
-      p.diet[f.ess] = (p.diet[f.ess] || 0) + 1;
-      p.xp += f.xp;
-      p.hp = Math.min(p.maxHp, p.hp + 4);
-      p.chompTimer = 0.18;
-      game.stats.eaten++;
-      sfx.eat(0);
-      burstParticles3D(f.pos.x, f.pos.y, f.pos.z, f.hex, 5, 6);
-      worldGroup.remove(f.mesh);
-      game.foods.splice(i, 1);
-    }
-  }
-  while (game.foods.length < 56) spawnFood3D(lvl);
-
-  // Update 3D Venom Hazards
-  for (let i = game.hazards.length - 1; i >= 0; i--) {
-    const h = game.hazards[i];
-    h.life -= dt;
-    h.mesh.material.opacity = Math.max(0, (h.life / h.maxLife) * 0.34);
-    if (h.life <= 0) {
-      worldGroup.remove(h.mesh);
-      game.hazards.splice(i, 1);
-      continue;
-    }
-    for (const c of game.creatures) {
-      if (c.pos.distanceTo(h.pos) < h.r + c.r) {
-        c.poisonTimer = 3.2;
-        c.hp -= 16 * h.power * dt;
-      }
-    }
-  }
-
-  // Update 3D Stratified AI Creatures!
-  for (let i = game.creatures.length - 1; i >= 0; i--) {
-    const c = game.creatures[i];
-    if (c.poisonTimer > 0) c.poisonTimer = Math.max(0, c.poisonTimer - dt);
-    if (c.stunTimer > 0) c.stunTimer = Math.max(0, c.stunTimer - dt);
-    if (c.chompTimer > 0) c.chompTimer = Math.max(0, c.chompTimer - dt);
-
-    const dPlayer = p.pos.distanceTo(c.pos);
-    const aggroRange = (13.5 + c.tier * 2.8) * p.stealth;
-    const fleeRange = 13 + p.r * 2;
-
-    const edible = canPlayerEat(p, c) && !isPlayerPreyOf(c, p);
-    const huntsPlayer = isPlayerPreyOf(c, p);
-
-    // Update Risk Ring Color Live!
-    const ring = c.mesh.userData.anim?.ring;
-    if (ring) {
-      ring.material.color.setHex(edible ? 0x4ade80 : (huntsPlayer ? 0xfb7185 : 0xfbbf24));
-      ring.material.opacity = (edible || huntsPlayer) ? 0.78 : 0.35;
-    }
-
-    const desired = new THREE.Vector3();
-    let urgency = 0.6;
-
-    if (c.stunTimer > 0) {
-      urgency = 0.1;
-    } else if (edible && dPlayer < fleeRange) {
-      desired.copy(c.pos).sub(p.pos).normalize();
-      urgency = 1.1;
-    } else if (huntsPlayer && dPlayer < aggroRange) {
-      desired.copy(p.pos).sub(c.pos).normalize();
-      urgency = c.tier === 5 ? 1.15 : 1.02;
-    } else {
-      c.aiTimer -= dt;
-      if (c.aiTimer <= 0) {
-        c.aiTimer = 1.0 + Math.random() * 1.5;
-        c.wanderDir.set(Math.random() - 0.5, (Math.random() - 0.5) * 0.45, Math.random() - 0.5).normalize();
-      }
-      desired.copy(c.wanderDir);
-      // Keep creatures gently biased toward their natural vertical stratum (low/mid/high)!
-      if (c.pos.y < c.yMin) desired.y = Math.abs(desired.y) + 0.55;
-      if (c.pos.y > c.yMax) desired.y = -Math.abs(desired.y) - 0.55;
-      desired.normalize();
-    }
-
-    const poisonSlow = c.poisonTimer > 0 ? 0.55 : 1.0;
-    const sp = c.baseSpeed * urgency * poisonSlow;
-    c.vel.lerp(desired.multiplyScalar(sp), Math.min(1, 4.5 * dt));
-    c.pos.addScaledVector(c.vel, dt);
-    clamp3DToVessel(lvl.vessel, c.pos, c.r);
-
-    // Bounce wander inward near walls
-    if (Math.hypot(c.pos.x, c.pos.z) > maxRadiusAtY(lvl.vessel, c.pos.y) - c.r - 2.2) {
-      c.wanderDir.x = -c.pos.x;
-      c.wanderDir.z = -c.pos.z;
-      c.wanderDir.normalize();
-    }
-
-    if (Math.hypot(c.vel.x, c.vel.z) > 0.35) {
-      const targetYaw = Math.atan2(c.vel.x, c.vel.z);
-      let diff = targetYaw - c.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      c.yaw += diff * Math.min(1, 6 * dt);
-    }
-
-    c.mesh.position.copy(c.pos);
-    c.mesh.rotation.set(Math.max(-0.4, Math.min(0.4, -c.vel.y * 0.04)), c.yaw, 0, 'YXZ');
-    animateOrganismMesh(c, dt);
-
-    // Player vs Creature 3D Collision
-    if (p.pos.distanceTo(c.pos) < p.r + c.r - 0.25) {
-      if (canPlayerEat(p, c)) {
-        const xpGain = 22 + c.tier * 24;
-        p.diet[c.ess] = (p.diet[c.ess] || 0) + (1 + c.tier);
-        p.xp += xpGain;
-        p.hp = Math.min(p.maxHp, p.hp + 12 + c.tier * 5);
-        p.chompTimer = 0.22;
-        game.stats.eaten++;
-        if (c.tier >= 2) game.stats.predatorsEaten++;
-        sfx.eat(c.tier);
-        burstParticles3D(c.pos.x, c.pos.y, c.pos.z, c.hex, 14, 10);
-        if (c.tier === 5) showToast(`👑 YOU DEVOURED THE CROWN ${c.name.toUpperCase()}!`, 'gold');
-        worldGroup.remove(c.mesh);
-        game.creatures.splice(i, 1);
-        continue;
-      } else if (isPlayerPreyOf(c, p)) {
-        if (p.invulnTimer <= 0) {
-          const rawDmg = 18 + c.tier * 9;
-          const mult = p.shieldTimer > 0 ? 0.2 : (1 - p.armor);
-          const dmg = Math.max(4, Math.round(rawDmg * mult));
-          p.hp -= dmg;
-          p.invulnTimer = 0.9;
-          c.chompTimer = 0.22;
-          game.shake = 0.8;
-          sfx.hit();
-          const knock = p.pos.clone().sub(c.pos).normalize();
-          p.vel.copy(knock).multiplyScalar(16);
-          if (p.shieldTimer > 0) {
-            c.stunTimer = 1.2;
-            c.vel.copy(knock).multiplyScalar(-12);
-          }
-          burstParticles3D(p.pos.x, p.pos.y, p.pos.z, 0xfb7185, 10, 9);
-        }
-      } else {
-        // Equal rival skirmish
-        const push = c.pos.clone().sub(p.pos).normalize();
-        c.vel.addScaledVector(push, 10);
-        c.hp -= 22 * p.bite;
-        if (c.hp <= 0) {
-          p.xp += 36;
-          p.diet[c.ess] = (p.diet[c.ess] || 0) + 2;
-          sfx.eat(c.tier);
-          burstParticles3D(c.pos.x, c.pos.y, c.pos.z, c.hex, 12, 9);
-          worldGroup.remove(c.mesh);
-          game.creatures.splice(i, 1);
-          continue;
-        }
-      }
-    }
-  }
-
-  // Keep ecosystem populated across strata
-  if (game.creatures.length < 23 && Math.random() < dt * 0.9) {
-    const tPool = [1, 1, 1, 2, 2, 3, 4];
-    const t = tPool[Math.floor(Math.random() * tPool.length)];
-    const specs = lvl.species[t];
-    if (specs && specs.length) spawnCreature3D(lvl, t, specs[Math.floor(Math.random() * specs.length)]);
-  }
-
-  updateParticles3D(dt);
-
-  // Evolution Check
-  if (p.stage < 5 && p.xp >= STAGE_XP[p.stage]) {
-    openEvolutionModal(p.stage + 1);
-    return;
-  }
-
-  if (p.hp <= 0) {
-    handleDefeat();
-    return;
-  }
-
-  // Smooth Third-Person Orbital 3D Camera
-  const dist = game.camDist;
-  const cx = p.pos.x + Math.sin(game.camYaw) * Math.cos(game.camPitch) * dist;
-  const cy = p.pos.y + Math.sin(game.camPitch) * dist + 1.4;
-  const cz = p.pos.z + Math.cos(game.camYaw) * Math.cos(game.camPitch) * dist;
-  const sh = game.shake > 0 ? (Math.random() - 0.5) * game.shake : 0;
-
-  camera.position.lerp(new THREE.Vector3(cx + sh, Math.max(1.2, cy + sh), cz), Math.min(1, 7 * dt));
-  camera.lookAt(p.pos.x, p.pos.y + 0.5, p.pos.z);
-
-  updateHud();
-}
-
-function updateParticles3D(dt) {
-  for (let i = game.particles.length - 1; i >= 0; i--) {
-    const pt = game.particles[i];
-    pt.mesh.position.x += pt.vx * dt;
-    pt.mesh.position.y += pt.vy * dt;
-    pt.mesh.position.z += pt.vz * dt;
-    pt.vx *= 0.94; pt.vy *= 0.94; pt.vz *= 0.94;
-    pt.life -= dt;
-    pt.mesh.scale.setScalar(Math.max(0.01, (pt.life / pt.maxLife) * 0.32));
-    if (pt.life <= 0) {
-      worldGroup.remove(pt.mesh);
-      game.particles.splice(i, 1);
-    }
-  }
-}
-
-/* ============================================================================
-   VICTORY & DEFEAT
-============================================================================ */
 function handleVictory() {
-  game.mode = 'result';
-  sfx.escape();
-  burstParticles3D(game.seal.x, game.seal.y, game.seal.z, 0xa7f3d0, 34, 18);
-  burstParticles3D(game.seal.x, game.seal.y, game.seal.z, 0xfde68a, 24, 15);
-
-  const lvl = game.level;
-  const totalEP = (lvl.rewardEP || 150) + Math.max(0, Math.round(60 - game.runTime * 0.22)) + game.stats.predatorsEaten * 8;
-  saveData.ep += totalEP;
-  if (!game.isCustomRun && !saveData.cleared.includes(lvl.id)) saveData.cleared.push(lvl.id);
+  state.mode = 'result';
+  const lvl = state.isCustomRun ? { rewardEP: 160, title: 'Your Custom Terrarium' } : CAMPAIGN_LEVELS.find(l => l.level === state.campaignLevel);
+  const ep = (lvl?.rewardEP || 160) + Math.max(0, Math.round(65 - state.runTime * 0.2)) + state.stats.predatorsEaten * 10;
+  saveData.ep += ep;
+  if (!state.isCustomRun && !saveData.cleared.includes(state.campaignLevel)) saveData.cleared.push(state.campaignLevel);
   persistSave();
-
-  showResultModal({
-    won: true,
-    epEarned: totalEP,
-    title: `Escaped ${lvl.name}!`,
-    sub: `You ascended the terrarium, shattered the ${lvl.escapeName}, and earned +${totalEP} EP!`,
-  });
+  showResultModal(true, ep, `Shattered ${lvl?.title || 'Terrarium'}!`, `You outgrew containment to ${formatRealPhysicalSize(state.player.visualScale).sizeStr} and earned +${ep} Eco-Points!`);
 }
 
 function handleDefeat() {
-  game.mode = 'result';
-  sfx.hit();
-  const ep = 15 + game.stats.peakStage * 12 + Math.min(40, game.stats.eaten);
+  state.mode = 'result';
+  sfx.playHurt();
+  const ep = 20 + state.player.stage * 15 + Math.min(45, state.stats.eaten);
   saveData.ep += ep;
   persistSave();
-
-  showResultModal({
-    won: false,
-    epEarned: ep,
-    title: 'Consumed in the Glass',
-    sub: `Reached Stage ${game.player.stage} (${game.player.name}) & ${game.stats.maxAlt}% height. Earned +${ep} EP.`,
-  });
+  showResultModal(false, ep, 'Devoured by a Predator!', `You reached Epoch ${state.player.stage} (${formatRealPhysicalSize(state.player.visualScale).sizeStr}). Earned +${ep} EP from field data.`);
 }
 
-function showResultModal({ won, epEarned, title, sub }) {
+function showResultModal(won, ep, title, sub) {
   document.getElementById('hud').classList.add('hidden');
+  document.getElementById('altitudeAlert').classList.add('hidden');
   const tag = document.getElementById('resultTag');
-  tag.textContent = won ? '✦ TERRARIUM ESCAPED' : '☠ PREDATOR VICTORY';
+  tag.textContent = won ? '✦ CONTAINMENT SHATTERED' : '☠ PREDATOR VICTORY';
   tag.style.color = won ? '#6ee7b7' : '#fda4af';
-  tag.style.borderColor = won ? 'rgba(52,211,153,0.45)' : 'rgba(251,113,133,0.45)';
-  tag.style.background = won ? 'rgba(16,185,129,0.2)' : 'rgba(190,18,60,0.25)';
+  tag.style.background = won ? 'rgba(16,185,129,0.22)' : 'rgba(190,18,60,0.26)';
+  tag.style.border = `1px solid ${won ? 'rgba(52,211,153,0.48)' : 'rgba(251,113,133,0.48)'}`;
 
   document.getElementById('resultTitle').textContent = title;
   document.getElementById('resultSub').textContent = sub;
-  document.getElementById('resultLineage').textContent = 'Lineage: ' + game.player.lineage.join(' → ');
-
   document.getElementById('resultStatsGrid').innerHTML = `
     <div class="glass" style="padding:10px; border-radius:12px;">
       <div style="font-size:11px; color:#86d9be;">Eco-Points</div>
-      <div style="font-size:18px; font-weight:800; color:#fde68a;">+${epEarned} EP</div>
+      <div style="font-size:18px; font-weight:800; color:#fde68a;">+${ep} EP</div>
     </div>
     <div class="glass" style="padding:10px; border-radius:12px;">
-      <div style="font-size:11px; color:#86d9be;">Peak Height</div>
-      <div style="font-size:18px; font-weight:800; color:#ecfdf5;">${game.stats.maxAlt}%</div>
+      <div style="font-size:11px; color:#86d9be;">Final Size</div>
+      <div style="font-size:18px; font-weight:800; color:#6ee7b7;">${formatRealPhysicalSize(state.player.visualScale).sizeStr}</div>
     </div>
     <div class="glass" style="padding:10px; border-radius:12px;">
-      <div style="font-size:11px; color:#86d9be;">Time</div>
-      <div style="font-size:18px; font-weight:800; color:#7dd3fc;">${Math.floor(game.runTime)}s</div>
+      <div style="font-size:11px; color:#86d9be;">Prey Eaten</div>
+      <div style="font-size:18px; font-weight:800; color:#7dd3fc;">${state.stats.eaten}</div>
     </div>
   `;
 
   const nextBtn = document.getElementById('resultNextBtn');
-  const hasNext = won && !game.isCustomRun && game.level.id + 1 < CAMPAIGN_LEVELS.length;
+  const hasNext = won && !state.isCustomRun && state.campaignLevel < CAMPAIGN_LEVELS.length;
   nextBtn.classList.toggle('hidden', !hasNext);
   if (hasNext) {
-    nextBtn.textContent = `Next: ${CAMPAIGN_LEVELS[game.level.id + 1].name} →`;
-    nextBtn.onclick = () => startLevel(game.level.id + 1);
+    const nextLvl = CAMPAIGN_LEVELS[state.campaignLevel];
+    nextBtn.textContent = `Next: ${nextLvl.title} →`;
+    nextBtn.onclick = () => loadLevel(nextLvl.level);
   }
   document.getElementById('resultOverlay').classList.remove('hidden');
 }
 
-/* ============================================================================
-   HUD UPDATES
-============================================================================ */
-function updateHud() {
-  const p = game.player;
-  if (!p) return;
+/* ----------------------------------------------------------------------------
+   15. 2-AXIS EVOLUTION CHAMBER & HUD UPDATERS
+---------------------------------------------------------------------------- */
+function openEvolutionModal() {
+  state.mode = 'evo';
+  renderEvolutionCards();
+  document.getElementById('evoOverlay').classList.remove('hidden');
+}
+function closeEvolutionModal() {
+  document.getElementById('evoOverlay').classList.add('hidden');
+  state.mode = 'play';
+}
 
-  document.getElementById('hudSpecies').textContent = p.name;
-  document.getElementById('hudStage').textContent = `Stage ${p.stage} / 5 · ${game.level.name}`;
+function renderEvolutionCards() {
+  const p = state.player;
+  document.getElementById('weaponGrid').innerHTML = WEAPON_EVOLUTIONS.map(w => {
+    const active = p.weapon === w.id;
+    const tier = p.dna[w.dnaType] || 1;
+    return `
+      <button class="evo-card ${active ? 'active' : ''}" data-weapon="${w.id}">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:22px;">${w.icon}</span>
+          <span class="badge" style="background:${w.color}22; color:${w.color}; border:1px solid ${w.color}55;">${w.dnaLabel} Lv.${tier}</span>
+        </div>
+        <div style="font-weight:800; font-size:15px; color:#fff;">${w.name}</div>
+        <div style="font-size:11px; color:#b5dbd0; line-height:1.4; flex:1;">${w.desc}</div>
+        <div style="font-size:11px; font-weight:800; color:${active ? '#6ee7b7' : '#94a3b8'};">${active ? '✓ Active' : 'Tap to Morph →'}</div>
+      </button>
+    `;
+  }).join('');
 
-  const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
-  document.getElementById('hudHpBar').style.width = hpPct + '%';
+  document.getElementById('locoGrid').innerHTML = LOCOMOTION_EVOLUTIONS.map(l => {
+    const active = p.locomotion === l.id;
+    const tier = p.dna[l.dnaType] || 1;
+    return `
+      <button class="evo-card ${active ? 'active' : ''}" data-loco="${l.id}">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:22px;">${l.icon}</span>
+          <span class="badge" style="background:${l.color}22; color:${l.color}; border:1px solid ${l.color}55;">Tier ${tier}</span>
+        </div>
+        <div style="font-weight:800; font-size:15px; color:#fff;">${l.name}</div>
+        <div style="font-size:11px; color:#b5dbd0; line-height:1.4; flex:1;">${l.desc}</div>
+        <div style="font-size:11px; font-weight:800; color:${active ? '#6ee7b7' : '#94a3b8'};">${active ? '✓ Active' : 'Tap to Morph →'}</div>
+      </button>
+    `;
+  }).join('');
+
+  document.querySelectorAll('[data-weapon]').forEach(b => b.addEventListener('click', () => {
+    p.weapon = b.dataset.weapon;
+    if (p.mutationPoints > 0) p.mutationPoints--;
+    sfx.playEvolve();
+    rebuildPlayerOrganismMesh();
+    renderEvolutionCards();
+    updateHUD();
+  }));
+  document.querySelectorAll('[data-loco]').forEach(b => b.addEventListener('click', () => {
+    p.locomotion = b.dataset.loco;
+    if (p.mutationPoints > 0) p.mutationPoints--;
+    sfx.playEvolve();
+    rebuildPlayerOrganismMesh();
+    renderEvolutionCards();
+    updateHUD();
+  }));
+}
+
+function updateActionButtonsUI() {
+  const w = WEAPON_EVOLUTIONS.find(x => x.id === state.player.weapon) || WEAPON_EVOLUTIONS[0];
+  document.getElementById('attackIcon').textContent = w.icon;
+  document.getElementById('attackLbl').textContent = w.skill1;
+  document.getElementById('skillIcon').textContent = w.skillIcon;
+  document.getElementById('skillLbl').textContent = w.skill2;
+}
+
+function updateHUD() {
+  const p = state.player;
+  const def = getActiveVesselWorldMetrics();
+  const sizeInfo = formatRealPhysicalSize(p.visualScale);
+
+  const wTitle = p.weapon === 'jaws' ? 'Raptor' : (p.weapon === 'tentacles' ? 'Hydra' : 'Psion');
+  const lTitle = p.locomotion === 'swimmer' ? 'Nautilus' : (p.locomotion === 'walker' ? 'Mantis' : 'Seraph');
+  document.getElementById('hudSpecies').textContent = `${wTitle}-${lTitle}`;
+  document.getElementById('hudEpochPill').textContent = ['Epoch I', 'Epoch II', 'Epoch III', 'TITAN'][p.stage - 1] || 'Epoch I';
+  document.getElementById('hudRealSize').textContent = sizeInfo.sizeStr;
+  document.getElementById('hudScaleComp').textContent = sizeInfo.compStr;
+
+  const wallR = def.getRadiusAtY(p.pos.y);
+  const bl = Math.round(Math.max(0, wallR - Math.hypot(p.pos.x, p.pos.z)) / Math.max(0.12, p.visualScale));
+  document.getElementById('hudWallBL').textContent = `${bl.toLocaleString()} BL to glass`;
+
   document.getElementById('hudHpText').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+  document.getElementById('hudHpBar').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+  document.getElementById('hudBioText').textContent = `${Math.floor(p.biomass)}/${p.breachThreshold}`;
+  document.getElementById('hudBioBar').style.width = `${Math.min(100, (p.biomass / p.breachThreshold) * 100)}%`;
+  document.getElementById('hudAtpText').textContent = `${Math.round(p.energy)}%`;
 
-  let xpPct = 100;
-  if (p.stage < 5) {
-    xpPct = Math.max(0, Math.min(100, ((p.xp - STAGE_XP[p.stage - 1]) / (STAGE_XP[p.stage] - STAGE_XP[p.stage - 1])) * 100));
-  }
-  document.getElementById('hudXpBar').style.width = xpPct + '%';
-  document.getElementById('hudXpText').textContent = p.stage === 5 ? 'APEX!' : `${Math.floor(xpPct)}%`;
+  const glassPct = Math.max(0, Math.round((state.glassHp / state.glassMaxHp) * 100));
+  document.getElementById('hudGlassBadge').textContent = `🛡 Glass ${glassPct}%`;
+  const siege = computeGlassSiegeMetrics();
+  const sEl = document.getElementById('hudSiegeStatus');
+  sEl.textContent = siege.status;
+  sEl.style.color = siege.color;
 
-  const sealBadge = document.getElementById('hudSealBadge');
-  sealBadge.textContent = `${p.stage >= 5 ? '💥' : '🔒'} Lid ${Math.ceil(game.seal.hp)}%`;
+  const tot = Math.max(1, p.dna.red + p.dna.teal + p.dna.purple);
+  document.getElementById('dnaRed').style.width = `${(p.dna.red / tot) * 100}%`;
+  document.getElementById('dnaTeal').style.width = `${(p.dna.teal / tot) * 100}%`;
+  document.getElementById('dnaPurple').style.width = `${(p.dna.purple / tot) * 100}%`;
+  document.getElementById('hudDnaNums').innerHTML = `<span style="color:#fb7185;">🥩${p.dna.red}</span><span style="color:#2dd4bf;">🌿${p.dna.teal}</span><span style="color:#c084fc;">🔮${p.dna.purple}</span>`;
+  document.getElementById('morphBadge').textContent = p.mutationPoints;
 
-  const tot = Math.max(1, p.diet.chloro + p.diet.swift + p.diet.toxin + p.diet.chitin);
-  document.getElementById('dnaChloro').style.width = (p.diet.chloro / tot * 100) + '%';
-  document.getElementById('dnaSwift').style.width = (p.diet.swift / tot * 100) + '%';
-  document.getElementById('dnaToxin').style.width = (p.diet.toxin / tot * 100) + '%';
-  document.getElementById('dnaChitin').style.width = (p.diet.chitin / tot * 100) + '%';
-  document.getElementById('hudDietLabels').innerHTML = `
-    <span style="color:#4ade80;">🌿${p.diet.chloro}</span>
-    <span style="color:#38bdf8;">💧${p.diet.swift}</span>
-    <span style="color:#fb7185;">🧪${p.diet.toxin}</span>
-    <span style="color:#fbbf24;">🛡${p.diet.chitin}</span>
-  `;
+  // Altitude & Strata Gauge
+  const floorY = getTopSurfaceYAtXZ(p.pos.x, p.pos.z);
+  const altSpan = Math.max(10, def.topY - floorY);
+  const altPct = Math.max(0, Math.min(100, ((p.pos.y - floorY) / altSpan) * 100));
+  const wPct = Math.max(0, Math.min(100, ((state.waterY - floorY) / altSpan) * 100));
+  document.getElementById('altMarker').style.bottom = `${altPct}%`;
+  document.getElementById('altWaterLine').style.bottom = `${wPct}%`;
 
-  // Vertical Altitude & Strata Gauge
-  const altPct = Math.max(0, Math.min(100, (p.pos.y / TANK_H) * 100));
-  const waterPct = Math.max(0, Math.min(100, (game.waterY / TANK_H) * 100));
-  document.getElementById('altMarker').style.bottom = altPct + '%';
-  document.getElementById('altWaterLine').style.bottom = waterPct + '%';
-  const zLbl = document.getElementById('altZoneLabel');
+  const inWater = p.pos.y <= state.waterY && state.waterPct > 4;
+  const medium = inWater ? '💧 Water' : (state.hasHeat && altPct > 45 ? '🔥 Sun Heat' : '🌿 Canopy Air');
+  const zLbl = document.getElementById('altZoneLbl');
   const zPill = document.getElementById('zonePill');
-  const inWater = p.pos.y <= game.waterY;
-  const medium = inWater ? '💧 Water' : (game.level.hasHeat && p.pos.y > 27 ? '🔥 Sun Heat' : '🌿 Canopy Air');
-
-  if (altPct > 67) {
+  if (altPct > 62) {
     zLbl.textContent = 'HIGH'; zLbl.style.color = '#fda4af';
-    zPill.textContent = `🔴 Crown Apex Zone · ${medium}`; zPill.style.color = '#fda4af';
-  } else if (altPct > 33) {
+    zPill.textContent = `🔴 High Apex Canopy · ${medium}`; zPill.style.color = '#fda4af';
+  } else if (altPct > 28) {
     zLbl.textContent = 'MID'; zLbl.style.color = '#fcd34d';
-    zPill.textContent = `🟡 Mid Hunting Zone (2× XP) · ${medium}`; zPill.style.color = '#fcd34d';
+    zPill.textContent = `🟡 Mid Hunting Strata · ${medium}`; zPill.style.color = '#fcd34d';
   } else {
     zLbl.textContent = 'LOW'; zLbl.style.color = '#6ee7b7';
-    zPill.textContent = `🟢 Nursery Floor · ${medium}`; zPill.style.color = '#6ee7b7';
+    zPill.textContent = `🟢 Substrate Floor · ${medium}`; zPill.style.color = '#6ee7b7';
   }
 
-  // Ability Button
-  const abBtn = document.getElementById('abilityBtn');
-  document.getElementById('abIcon').textContent = p.ability.icon;
-  document.getElementById('abLabel').textContent = p.abCooldown > 0 ? p.abCooldown.toFixed(1) + 's' : p.ability.name.split(' ')[0];
-  abBtn.classList.toggle('cooling', p.abCooldown > 0);
+  document.getElementById('attackBtn').classList.toggle('cooling', p.attackCooldown > 0);
+  document.getElementById('skillBtn').classList.toggle('cooling', p.specialCooldown > 0 || p.energy < 24);
 }
 
-/* ============================================================================
-   3D TERRARIUM STUDIO (INTERACTIVE BUILDER MINIGAME)
-============================================================================ */
-function buildCustomLevelObject() {
-  const wPct = saveData.custom.waterPct;
-  const base = wPct >= 65 ? CAMPAIGN_LEVELS[0] : (wPct <= 25 ? CAMPAIGN_LEVELS[3] : CAMPAIGN_LEVELS[2]);
-  const species = {
-    0: [
-      { name: 'Algae Speck', ess: 'chloro', hex: 0x4ade80, r: 0.44 },
-      { name: 'Micro Plankton', ess: 'swift', hex: 0x38bdf8, r: 0.42 },
-      { name: 'Venom Spore', ess: 'toxin', hex: 0xfb7185, r: 0.44 },
-      { name: 'Mineral Bit', ess: 'chitin', hex: 0xfbbf24, r: 0.45 },
-    ],
-    1: [{ name: 'Springtail', ess: 'swift', hex: 0x7dd3fc, r: 0.9, speed: 6.2, yMin: 2, yMax: 18, habitat: 'both', legs: 4 }],
-    2: [{ name: 'Armor Snail', ess: 'chitin', hex: 0xfbbf24, r: 1.38, speed: 5.5, yMin: 12, yMax: 30, habitat: 'both', shell: true }],
-    3: [{ name: 'Dart Frog', ess: 'toxin', hex: 0x34d399, r: 1.9, speed: 8.6, yMin: 22, yMax: 38, habitat: 'both', legs: 4 }],
-    4: [{ name: 'Horn Beetle', ess: 'chitin', hex: 0xf59e0b, r: 2.5, speed: 9.2, yMin: 30, yMax: 42, habitat: 'both', shell: true, horn: true }],
-    5: [{ name: 'Apex Axolotl', ess: 'swift', hex: 0xf472b6, r: 3.4, speed: 10.2, yMin: 34, yMax: 43, habitat: 'both', fronds: true, tail: 'long', crown: true }],
-  };
-
-  for (const it of saveData.custom.items) {
-    const f = BUILDER_ITEMS.fauna.find(k => k.id === it.id);
-    if (f) {
-      species[f.tier].push(Object.assign({}, f, { name: f.label, yMin: Math.max(2, it.y - 7), yMax: Math.min(TANK_H - 3, it.y + 7) }));
-    }
-  }
-
-  return Object.assign({}, base, {
-    id: 99,
-    name: 'My 3D Terrarium',
-    biomeLabel: `${wPct}% Water · Custom 3D`,
-    waterPct: wPct,
-    waterY: Math.round((wPct / 100) * (TANK_H - 2)),
-    vessel: saveData.custom.vessel,
-    starterName: 'Genesis Cell',
-    starterColor: 0x6ee7b7,
-    escapeName: 'Custom Glass Lid',
-    rewardEP: 150,
-    species,
-  });
-}
-
+/* ----------------------------------------------------------------------------
+   16. 3D TERRARIUM ARCHITECT STUDIO (SPEND EARNED EP + PLAY YOUR OWN!)
+---------------------------------------------------------------------------- */
 function openBuilder() {
-  game.mode = 'builder';
-  game.builder.watchMode = false;
-  game.level = buildCustomLevelObject();
-  rebuildBuilder3DScene();
+  state.mode = 'builder';
+  state.builder.watchMode = false;
+  const c = saveData.custom;
+  state.vesselId = c.vesselId;
+  state.worldScale = 34;
+  state.waterPct = c.waterPct;
+  state.terrain.mound = c.mound;
+  state.terrain.slope = c.slope;
+  state.layers = c.layers.map(l => ({ ...l }));
+
+  clearGroup(decorGroup);
+  clearGroup(creatureGroup);
+  clearGroup(nutrientGroup);
+  clearGroup(fxGroup);
+  state.decorObjects = [];
+  playerGroup.visible = false;
+  planktonInstancedMesh.visible = false;
+  tyndallMotesMesh.visible = false;
+
+  setLightingMode(c.lighting || 'day');
+  scene.fog.density = 0.0005;
+  rebuildVesselMesh();
+  rebuildSubstrateMeshes();
+  c.decor.forEach(d => spawnDecorItem(d.id, d.x, d.z, d.scale || 18));
+
   hideAllOverlays();
   document.getElementById('builderUI').classList.remove('hidden');
-  document.getElementById('waterSlider').value = saveData.custom.waterPct;
-  document.getElementById('waterSliderVal').textContent = saveData.custom.waterPct + '%';
+  document.getElementById('waterSlider').value = c.waterPct;
+  document.getElementById('waterSliderVal').textContent = `${c.waterPct}%`;
+  document.getElementById('moundSlider').value = c.mound;
   updateBuilderUI();
 }
 
-function rebuildBuilder3DScene() {
-  game.level = buildCustomLevelObject();
-  build3DTerrariumEnvironment(game.level, saveData.custom.items);
-  game.builder.simEntities = [];
-  for (const it of saveData.custom.items) {
-    const fauna = BUILDER_ITEMS.fauna.find(f => f.id === it.id);
-    if (!fauna) continue;
-    const ent = {
-      pos: new THREE.Vector3(it.x, it.y, it.z),
-      vel: new THREE.Vector3(),
-      yaw: Math.random() * Math.PI * 2,
-      r: fauna.r,
-      hex: fauna.hex,
-      speed: fauna.speed * 0.55,
-      morph: fauna,
-      wander: new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.3, Math.random() - 0.5).normalize(),
-      phase: Math.random() * Math.PI * 2,
-      mesh: null,
-    };
-    ent.mesh = buildOrganismMesh(ent, true);
-    ent.mesh.position.copy(ent.pos);
-    worldGroup.add(ent.mesh);
-    game.builder.simEntities.push(ent);
-  }
-}
-
-function placeSelectedBuilderItem() {
-  const tab = game.builder.tab;
-  if (tab !== 'flora' && tab !== 'fauna') return;
-  const item = BUILDER_ITEMS[tab].find(i => i.id === game.builder.selectedTool);
+function placeBuilderSelection() {
+  if (state.builder.tab !== 'flora') return;
+  const item = BUILDER_CATALOG.find(i => i.id === state.builder.selectedId);
   if (!item) return;
-  if (saveData.ep < item.cost) {
-    showToast(`Need ${item.cost} EP! Escape terrariums to earn more.`, 'danger');
-    return;
-  }
+  if (saveData.ep < item.cost) { showToast(`Need ${item.cost} EP! Escape terrariums to earn more.`, 'danger'); return; }
   saveData.ep -= item.cost;
-  const yBand = game.builder.layer === 'high' ? [30, 41] : (game.builder.layer === 'mid' ? [15, 29] : [3, 14]);
-  const y = yBand[0] + Math.random() * (yBand[1] - yBand[0]);
-  const lim = maxRadiusAtY(saveData.custom.vessel, y) - 4;
-  const a = Math.random() * Math.PI * 2;
-  const rad = Math.sqrt(Math.random()) * lim;
-  const pos = { id: item.id, x: +(Math.cos(a) * rad).toFixed(1), y: +y.toFixed(1), z: +(Math.sin(a) * rad).toFixed(1) };
-  saveData.custom.items.push(pos);
+  const def = getActiveVesselWorldMetrics();
+  const spread = def.getRadiusAtY(0) * 0.58;
+  const x = Math.round((Math.random() - 0.5) * spread * 1.4);
+  const z = Math.round((Math.random() - 0.5) * spread * 1.4);
+  const sc = 16 + Math.round(Math.random() * 8);
+  saveData.custom.decor.push({ id: item.id, x, z, scale: sc });
   persistSave();
-  rebuildBuilder3DScene();
-  burstParticles3D(pos.x, pos.y, pos.z, item.hex || 0x4ade80, 12, 8);
-  sfx.place();
-  showToast(`Placed ${item.label} in ${game.builder.layer.toUpperCase()} layer!`, 'prey');
+  spawnDecorItem(item.id, x, z, sc);
+  sfx.playEat(540);
+  showToast(`Planted ${item.name}!`, 'prey');
   updateBuilderUI();
 }
 
 function updateBuilderUI() {
-  const wPct = saveData.custom.waterPct;
-  const count = saveData.custom.items.length;
-  const stars = Math.min(5, Math.max(1, Math.floor(count / 3)));
-  document.getElementById('builderStats').textContent = `Water ${wPct}% · Items ${count} · Harmony ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} · Tap glass to place`;
+  const c = saveData.custom;
+  document.getElementById('builderStats').textContent = `Water ${c.waterPct}% · ${c.decor.length} 3D Specimens · Drag to orbit, tap glass to plant`;
   document.getElementById('builderEpBadge').textContent = `✦ ${saveData.ep} EP`;
-  document.getElementById('builderModeBtn').textContent = game.builder.watchMode ? '✏️ Edit' : '👁 Watch';
-  document.getElementById('builderPalette').classList.toggle('hidden', game.builder.watchMode);
-
-  document.querySelectorAll('[data-btab]').forEach(b => b.classList.toggle('active', b.dataset.btab === game.builder.tab));
-  document.querySelectorAll('.layer-btn').forEach(b => {
-    const active = b.dataset.layer === game.builder.layer;
-    b.style.borderColor = active ? '#34d399' : '';
-    b.style.color = active ? '#6ee7b7' : '';
-  });
+  document.getElementById('builderModeBtn').textContent = state.builder.watchMode ? '✏️ Edit' : '👁 Watch';
+  document.getElementById('builderPalette').classList.toggle('hidden', state.builder.watchMode);
+  document.querySelectorAll('[data-btab]').forEach(b => b.classList.toggle('active', b.dataset.btab === state.builder.tab));
 
   const strip = document.getElementById('builderTools');
   strip.innerHTML = '';
-  (BUILDER_ITEMS[game.builder.tab] || []).forEach(item => {
-    const btn = document.createElement('button');
-    const selected = game.builder.selectedTool === item.id ||
-      (game.builder.tab === 'vessel' && saveData.custom.vessel === item.vessel);
-    btn.className = 'tool-pill' + (selected ? ' active' : '');
-    let costTxt = item.cost > 0 ? ` · ${item.cost} EP` : '';
-    if (game.builder.tab === 'vessel') {
-      costTxt = saveData.unlockedVessels.includes(item.vessel) ? ' ✓' : ` (${item.cost} EP)`;
-    }
-    btn.textContent = `${item.icon} ${item.label}${costTxt}`;
-    btn.addEventListener('click', () => {
-      sfx.init();
-      if (game.builder.tab === 'vessel') {
-        if (!saveData.unlockedVessels.includes(item.vessel)) {
-          if (saveData.ep < item.cost) { showToast(`Need ${item.cost} EP!`, 'danger'); return; }
-          saveData.ep -= item.cost;
-          saveData.unlockedVessels.push(item.vessel);
-          showToast(`Unlocked ${item.label}!`, 'gold');
-        }
-        saveData.custom.vessel = item.vessel;
+
+  if (state.builder.tab === 'flora') {
+    BUILDER_CATALOG.forEach(it => {
+      const btn = document.createElement('button');
+      btn.className = `tool-pill ${state.builder.selectedId === it.id ? 'active' : ''}`;
+      btn.textContent = `${it.name} · ${it.cost} EP`;
+      btn.onclick = () => { state.builder.selectedId = it.id; updateBuilderUI(); };
+      strip.appendChild(btn);
+    });
+  } else if (state.builder.tab === 'substrate') {
+    SUBSTRATE_DEFS.forEach(sub => {
+      const btn = document.createElement('button');
+      btn.className = 'tool-pill';
+      btn.textContent = `🪨 Pour ${sub.name} (${sub.cost} EP)`;
+      btn.onclick = () => {
+        if (saveData.ep < sub.cost) { showToast(`Need ${sub.cost} EP!`, 'danger'); return; }
+        saveData.ep -= sub.cost;
+        if (saveData.custom.layers.length >= 4) saveData.custom.layers.shift();
+        saveData.custom.layers.push({ id: sub.id, color: sub.color, topColor: sub.topColor, style: sub.style, thickness: sub.thickness });
+        state.layers = saveData.custom.layers.map(l => ({ ...l }));
         persistSave();
-        rebuildBuilder3DScene();
-        sfx.place();
-      } else {
-        game.builder.selectedTool = item.id;
-      }
-      updateBuilderUI();
+        rebuildSubstrateMeshes();
+        sfx.playEat(340);
+        updateBuilderUI();
+      };
+      strip.appendChild(btn);
     });
-    strip.appendChild(btn);
-  });
-}
-
-function updateBuilder3D(dt) {
-  game.time += dt;
-  updateParticles3D(dt);
-  if (game.builder.watchMode) game.builderYaw += dt * 0.25;
-
-  for (const ent of game.builder.simEntities) {
-    if (Math.random() < dt * 0.8) {
-      ent.wander.set(Math.random() - 0.5, (Math.random() - 0.5) * 0.35, Math.random() - 0.5).normalize();
-    }
-    ent.vel.lerp(ent.wander.clone().multiplyScalar(ent.speed), Math.min(1, 3 * dt));
-    ent.pos.addScaledVector(ent.vel, dt);
-    clamp3DToVessel(saveData.custom.vessel, ent.pos, ent.r + 1);
-    ent.yaw = Math.atan2(ent.vel.x, ent.vel.z);
-    ent.mesh.position.copy(ent.pos);
-    ent.mesh.rotation.set(0, ent.yaw, 0);
-    animateOrganismMesh(ent, dt);
-  }
-
-  const d = game.builderDist;
-  camera.position.set(
-    Math.sin(game.builderYaw) * Math.cos(game.builderPitch) * d,
-    TANK_H * 0.48 + Math.sin(game.builderPitch) * d,
-    Math.cos(game.builderYaw) * Math.cos(game.builderPitch) * d
-  );
-  camera.lookAt(0, TANK_H * 0.45, 0);
-}
-
-/* ============================================================================
-   HOME SCREEN & MAIN RENDER LOOP
-============================================================================ */
-function renderHomeScreen() {
-  document.getElementById('homeEpBadge').textContent = `✦ ${saveData.ep} Eco-Points`;
-  document.getElementById('homeProgressText').textContent = `${saveData.cleared.length} / ${CAMPAIGN_LEVELS.length} Escaped`;
-
-  const gridEl = document.getElementById('levelGrid');
-  gridEl.innerHTML = '';
-
-  CAMPAIGN_LEVELS.forEach((lvl, idx) => {
-    const unlocked = idx === 0 || saveData.cleared.includes(idx - 1) || saveData.cleared.includes(idx);
-    const cleared = saveData.cleared.includes(idx);
-    const card = document.createElement('button');
-    card.className = 'level-card' + (unlocked ? '' : ' locked') + (cleared ? ' cleared' : '');
-    card.innerHTML = `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-        <span style="font-size:11px; font-weight:800; color:#86d9be;">LEVEL ${idx + 1}</span>
-        <span class="badge" style="background:${cleared ? 'rgba(251,191,36,0.2)' : 'rgba(255,255,255,0.07)'}; color:${cleared ? '#fde68a' : (unlocked ? '#a7f3d0' : '#94a3b8')};">
-          ${cleared ? '★ Escaped' : (unlocked ? `+${lvl.rewardEP} EP` : '🔒 Locked')}
-        </span>
-      </div>
-      <div style="font-size:15px; font-weight:800; color:#ecfdf5;">${lvl.name}</div>
-      <div style="font-size:12px; color:#9ecfc0;">${lvl.biomeLabel}</div>
-      <div class="biome-bar">
-        <div style="width:${lvl.waterPct}%; background:#38bdf8;"></div>
-        <div style="width:${100 - lvl.waterPct}%; background:#4ade80;"></div>
-      </div>
-      <div style="font-size:11px; color:#7eb3a3;">Start: ${lvl.starterName} · Top Exit: ${lvl.escapeName}</div>
-    `;
-    card.addEventListener('click', () => {
-      sfx.init();
-      if (!unlocked) { showToast('Escape the previous 3D terrarium to unlock!', 'info'); return; }
-      startLevel(idx);
+  } else {
+    BASE_VESSEL_SHAPES.forEach(v => {
+      const owned = saveData.unlockedVessels.includes(v.id);
+      const btn = document.createElement('button');
+      btn.className = `tool-pill ${saveData.custom.vesselId === v.id ? 'active' : ''}`;
+      btn.textContent = `🏺 ${v.name}${owned ? ' ✓' : ` (${v.cost} EP)`}`;
+      btn.onclick = () => {
+        if (!owned) {
+          if (saveData.ep < v.cost) { showToast(`Need ${v.cost} EP!`, 'danger'); return; }
+          saveData.ep -= v.cost;
+          saveData.unlockedVessels.push(v.id);
+        }
+        saveData.custom.vesselId = v.id;
+        state.vesselId = v.id;
+        persistSave();
+        rebuildVesselMesh();
+        rebuildSubstrateMeshes();
+        sfx.playEat(480);
+        updateBuilderUI();
+      };
+      strip.appendChild(btn);
     });
-    gridEl.appendChild(card);
-  });
-
-  // Render live rotating 3D preview terrarium behind Home screen!
-  if (!game.level) {
-    game.level = CAMPAIGN_LEVELS[0];
-    build3DTerrariumEnvironment(CAMPAIGN_LEVELS[0]);
+    [['day', '☀️ Day'], ['sunset', '🌅 Sunset'], ['night', '🌙 Abyss'], ['grow', '🔮 UV Lamp']].forEach(([m, lbl]) => {
+      const btn = document.createElement('button');
+      btn.className = `tool-pill ${saveData.custom.lighting === m ? 'active' : ''}`;
+      btn.textContent = lbl;
+      btn.onclick = () => { saveData.custom.lighting = m; persistSave(); setLightingMode(m); updateBuilderUI(); };
+      strip.appendChild(btn);
+    });
   }
 }
 
-function hideAllOverlays() {
-  ['homeOverlay', 'evoOverlay', 'pauseOverlay', 'resultOverlay', 'hud', 'builderUI']
-    .forEach(id => document.getElementById(id).classList.add('hidden'));
-}
-
-function returnToHub() {
-  game.mode = 'home';
-  hideAllOverlays();
-  renderHomeScreen();
-  document.getElementById('homeOverlay').classList.remove('hidden');
-}
-
-function togglePause(paused) {
-  game.mode = paused ? 'pause' : 'play';
-  document.getElementById('pauseOverlay').classList.toggle('hidden', !paused);
-}
-
-function toggleMute() {
-  sfx.muted = !sfx.muted;
-  document.getElementById('muteBtn').textContent = sfx.muted ? '🔇' : '🔊';
-  document.getElementById('homeMuteBtn').textContent = sfx.muted ? '🔇 Muted' : '🔊 Sound';
-}
-
-document.getElementById('muteBtn').addEventListener('click', toggleMute);
-document.getElementById('homeMuteBtn').addEventListener('click', toggleMute);
-document.getElementById('pauseBtn').addEventListener('click', () => togglePause(true));
-document.getElementById('resumeBtn').addEventListener('click', () => togglePause(false));
-document.getElementById('restartBtn').addEventListener('click', () => {
-  if (game.isCustomRun) startLevel(99, buildCustomLevelObject());
-  else startLevel(game.level.id);
-});
-document.getElementById('quitToHubBtn').addEventListener('click', returnToHub);
-
-document.getElementById('openBuilderBtn').addEventListener('click', () => { sfx.init(); openBuilder(); });
-document.getElementById('builderBackBtn').addEventListener('click', returnToHub);
-document.getElementById('builderModeBtn').addEventListener('click', () => {
-  game.builder.watchMode = !game.builder.watchMode;
-  updateBuilderUI();
-});
-document.getElementById('builderPlayBtn').addEventListener('click', () => {
-  sfx.init();
-  startLevel(99, buildCustomLevelObject());
-});
-document.getElementById('waterSlider').addEventListener('input', (e) => {
-  saveData.custom.waterPct = Number(e.target.value);
-  document.getElementById('waterSliderVal').textContent = saveData.custom.waterPct + '%';
-  persistSave();
-  rebuildBuilder3DScene();
-  updateBuilderUI();
-});
-document.querySelectorAll('.layer-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    game.builder.layer = btn.dataset.layer;
-    updateBuilderUI();
-  });
-});
-document.querySelectorAll('[data-btab]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    game.builder.tab = btn.dataset.btab;
-    const list = BUILDER_ITEMS[game.builder.tab];
-    if (list && list.length) game.builder.selectedTool = list[0].id;
-    updateBuilderUI();
-  });
-});
-document.getElementById('builderRandBtn').addEventListener('click', () => {
-  sfx.init();
-  saveData.custom.waterPct = [15, 35, 50, 75, 85][Math.floor(Math.random() * 5)];
-  document.getElementById('waterSlider').value = saveData.custom.waterPct;
-  document.getElementById('waterSliderVal').textContent = saveData.custom.waterPct + '%';
-  persistSave();
-  rebuildBuilder3DScene();
-  sfx.place();
-  updateBuilderUI();
-});
-
-document.getElementById('resultBuilderBtn').addEventListener('click', openBuilder);
-document.getElementById('resultRetryBtn').addEventListener('click', () => {
-  if (game.isCustomRun) startLevel(99, buildCustomLevelObject());
-  else startLevel(game.level.id);
-});
-document.getElementById('resultHubBtn').addEventListener('click', returnToHub);
-
+/* ----------------------------------------------------------------------------
+   17. MAIN 3D SIMULATION & RENDER LOOP
+---------------------------------------------------------------------------- */
 let lastTime = performance.now();
+let radarTick = 0;
+
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (game.mode === 'play') {
-    updatePlay3D(dt);
-  } else if (game.mode === 'builder') {
-    updateBuilder3D(dt);
+  if (state.mode === 'play') {
+    updatePlayLoop(dt, now);
+  } else if (state.mode === 'builder') {
+    if (state.builder.watchMode) state.builderYaw += dt * 0.24;
+    const d = state.builderDist;
+    camera.position.set(
+      Math.sin(state.builderYaw) * Math.cos(state.builderPitch) * d,
+      Math.sin(state.builderPitch) * d,
+      Math.cos(state.builderYaw) * Math.cos(state.builderPitch) * d
+    );
+    camera.lookAt(0, -10, 0);
   } else {
-    game.time += dt;
-    // Gentle cinematic orbit around the 3D terrarium on Home / Pause / Result screens
-    const ang = game.time * 0.22;
-    camera.position.set(Math.sin(ang) * 52, TANK_H * 0.52, Math.cos(ang) * 52);
-    camera.lookAt(0, TANK_H * 0.46, 0);
+    // Cinematic background orbit on Home / Pause / Result
+    const a = now * 0.00018;
+    const d = 340;
+    camera.position.set(Math.sin(a) * d, 55, Math.cos(a) * d);
+    camera.lookAt(0, -10, 0);
   }
 
   renderer.render(scene, camera);
-  drawJoystickOverlay();
+  drawJoystick();
 }
 
+function updatePlayLoop(dt, now) {
+  const p = state.player;
+  const def = getActiveVesselWorldMetrics();
+  state.runTime += dt;
+  planktonInstancedMesh.visible = true;
+
+  if (p.attackCooldown > 0) p.attackCooldown = Math.max(0, p.attackCooldown - dt);
+  if (p.specialCooldown > 0) p.specialCooldown = Math.max(0, p.specialCooldown - dt);
+  if (p.attackAnimTimer > 0) p.attackAnimTimer = Math.max(0, p.attackAnimTimer - dt);
+  if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+
+  // Live 3D Tide on Paludarium
+  if (state.hasTide && waterSurfaceMesh) {
+    state.tidePhase += dt * 0.35;
+    state.waterY = computeBaseWaterY() + Math.sin(state.tidePhase) * (state.worldScale * 0.55);
+    waterSurfaceMesh.position.y = state.waterY;
+  }
+
+  // Sprint / Surge Energy
+  const sprinting = (keys.has('shift') || input.sprint) && p.energy > 2;
+  if (sprinting) {
+    p.energy = Math.max(0, p.energy - dt * 26);
+    if (Math.random() < 0.4) spawnParticleBurst(p.pos, getDominantDnaColor().light, 1, p.visualScale * 0.5);
+  } else {
+    p.energy = Math.min(100, p.energy + dt * 15);
+  }
+
+  // 1. Scale-Proportional 3D Movement (WASD + Mobile Joystick + Up/Dive)
+  let inX = 0, inZ = 0, inY = 0;
+  if (keys.has('w') || keys.has('arrowup')) inZ -= 1;
+  if (keys.has('s') || keys.has('arrowdown')) inZ += 1;
+  if (keys.has('a') || keys.has('arrowleft')) inX -= 1;
+  if (keys.has('d') || keys.has('arrowright')) inX += 1;
+  if (inX === 0 && inZ === 0 && (Math.abs(input.joyDx) > 0.04 || Math.abs(input.joyDy) > 0.04)) {
+    inX = input.joyDx; inZ = input.joyDy;
+  }
+  if (keys.has(' ') || input.up) inY += 1;
+  if (keys.has('c') || input.down) inY -= 1;
+
+  const sinY = Math.sin(state.camYaw), cosY = Math.cos(state.camYaw);
+  const moveX = inX * cosY + inZ * sinY;
+  const moveZ = -inX * sinY + inZ * cosY;
+
+  const inWater = p.pos.y <= state.waterY && state.waterPct > 4;
+  const baseStride = (3.4 + Math.pow(p.visualScale, 0.76) * 7.2) * (sprinting ? 1.82 : 1.0);
+  let locoMult = 1.08;
+  if (p.locomotion === 'swimmer') locoMult = inWater ? 1.24 : 0.92;
+  else if (p.locomotion === 'walker') locoMult = inWater ? 0.94 : 1.2;
+  else if (p.locomotion === 'flyer') locoMult = inWater ? 1.02 : 1.28;
+
+  if (Math.hypot(moveX, moveZ) > 0.02) {
+    const ml = Math.hypot(moveX, moveZ);
+    const nx = moveX / ml, nz = moveZ / ml;
+    p.vel.x += nx * baseStride * locoMult * dt * 8.5;
+    p.vel.z += nz * baseStride * locoMult * dt * 8.5;
+    const tYaw = Math.atan2(nx, nz);
+    let diff = tYaw - p.yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    p.yaw += diff * Math.min(1, dt * 12);
+  }
+
+  // Vertical Ascend / Dive / Biome Buoyancy
+  const vertSpeed = baseStride * (p.locomotion === 'flyer' ? 1.05 : 0.92);
+  if (inY > 0) p.vel.y += vertSpeed * dt * 6.4;
+  else if (inY < 0) p.vel.y -= vertSpeed * dt * 6.8;
+  else if (!inWater && p.locomotion === 'walker') p.vel.y -= Math.max(4.0, p.visualScale * 9.2) * dt;
+  else p.vel.y *= 0.89;
+
+  p.vel.x *= 0.84;
+  p.vel.z *= 0.84;
+  p.pos.addScaledVector(p.vel, dt);
+
+  // 2. Smooth Sand Boulder Sliding at Epoch I
+  if (p.stage === 1) {
+    const pr = p.visualScale * 0.35;
+    for (let i = 0; i < state.sandBoulders.length; i++) {
+      const b = state.sandBoulders[i];
+      const dx = p.pos.x - b.x, dz = p.pos.z - b.z;
+      const hd = Math.hypot(dx, dz);
+      const minSep = b.radius * 0.72 + pr;
+      if (hd < minSep && p.pos.y < b.y + b.radius * 0.55) {
+        p.pos.x = b.x + (dx / (hd || 1)) * minSep;
+        p.pos.z = b.z + (dz / (hd || 1)) * minSep;
+        p.pos.y += dt * 1.4;
+      }
+    }
+  }
+
+  // 3. Terrain Floor Clamp & High-Altitude Canopy Hazard Detection
+  const rawFloorY = getTopSurfaceYAtXZ(p.pos.x, p.pos.z);
+  const minFloorY = rawFloorY + p.visualScale * 0.36;
+  if (p.pos.y < minFloorY) { p.pos.y = minFloorY; if (p.vel.y < 0) p.vel.y = 0; }
+
+  const altAboveFloor = p.pos.y - rawFloorY;
+  const safeCeiling = Math.max(2.6, p.visualScale * 11.0);
+  const inHighHazard = p.stage <= 3 && altAboveFloor > safeCeiling;
+  const altBanner = document.getElementById('altitudeAlert');
+  if (inHighHazard) {
+    altBanner.classList.remove('hidden');
+    document.getElementById('altAlertDist').textContent = `${Math.round(altAboveFloor / Math.max(0.14, p.visualScale))} BL UP`;
+  } else {
+    altBanner.classList.add('hidden');
+  }
+
+  // Desert Upper Dome Sun-Heat Hazard
+  const altPct = Math.max(0, Math.min(100, ((p.pos.y - rawFloorY) / Math.max(10, def.topY - rawFloorY)) * 100));
+  state.stats.maxAltPct = Math.max(state.stats.maxAltPct, Math.round(altPct));
+  if (state.hasHeat && altPct > 48 && p.locomotion !== 'walker') {
+    p.hp -= 5.8 * dt;
+    if (Math.random() < 0.03) spawnFloatingText('🔥 SCORCHING HEAT! DIVE OR EVOLVE LEGS!', p.pos, '#fb923c');
+  }
+
+  // Vessel Wall & Lid Containment + Kinetic Ramming
+  if (!state.isShattered) {
+    const maxTopY = def.topY - p.visualScale * 0.6;
+    if (p.pos.y > maxTopY) {
+      p.pos.y = maxTopY;
+      if (Math.abs(p.vel.y) > baseStride * 0.45) attemptGlassSiegeStrike(1.0, new THREE.Vector3(p.pos.x, def.topY, p.pos.z));
+      p.vel.y = -Math.abs(p.vel.y) * 0.4;
+    }
+    const maxR = Math.max(2.0, def.getRadiusAtY(p.pos.y) - p.visualScale * 0.65);
+    const rd = Math.hypot(p.pos.x, p.pos.z);
+    if (rd > maxR) {
+      const nx = p.pos.x / rd, nz = p.pos.z / rd;
+      const imp = Math.hypot(p.vel.x, p.vel.z);
+      p.pos.x = nx * maxR; p.pos.z = nz * maxR;
+      if (imp > baseStride * 0.5) {
+        attemptGlassSiegeStrike(sprinting ? 1.35 : 0.85, new THREE.Vector3(nx * (maxR + 1), p.pos.y, nz * (maxR + 1)));
+        p.vel.x = -nx * baseStride * (p.stage <= 2 ? 0.45 : 0.78);
+        p.vel.z = -nz * baseStride * (p.stage <= 2 ? 0.45 : 0.78);
+      }
+    }
+  }
+
+  // Animate Player 3D Mesh
+  playerGroup.position.copy(p.pos);
+  playerGroup.rotation.y = p.yaw;
+  playerGroup.visible = !(p.invulnTimer > 0 && Math.floor(now / 70) % 2 === 0);
+  const mv = Math.hypot(p.vel.x, p.vel.z) / Math.max(0.14, p.visualScale);
+
+  playerWeaponGroup.children.forEach(w => {
+    if (w.userData.type === 'mandible') w.rotation.y = w.userData.side * (-0.25 + (p.attackAnimTimer > 0 ? Math.sin(p.attackAnimTimer * 28) * 0.65 : Math.sin(now * 0.005) * 0.12));
+    else if (w.userData.type === 'tentacle') { const wh = p.attackAnimTimer > 0 ? 0.55 : 0.18; w.rotation.x = Math.sin(now * 0.008 + w.userData.index) * wh; w.rotation.y = Math.cos(now * 0.007 + w.userData.index) * wh; }
+    else if (w.userData.type === 'psiCrown') { w.rotation.y = now * 0.003; w.position.y = 0.36 + Math.sin(now * 0.006) * 0.05; }
+    else if (w.userData.type === 'psiCore') { w.rotation.x = now * 0.004; w.rotation.z = now * 0.005; }
+  });
+  playerLocoGroup.children.forEach(l => {
+    if (l.userData.type === 'swimFin') l.rotation.z = l.userData.side * Math.sin(now * 0.012) * (0.25 + mv * 0.05);
+    else if (l.userData.type === 'tailFin') l.rotation.y = Math.sin(now * 0.016) * (0.35 + mv * 0.08);
+    else if (l.userData.type === 'walkerLeg') { const ph = l.userData.pair * 1.1 + (l.userData.side > 0 ? 0 : Math.PI); l.rotation.y = Math.sin(now * 0.018 + ph) * Math.min(0.45, mv * 0.1); }
+    else if (l.userData.type === 'flyWing') l.rotation.z = l.userData.side * Math.sin(now * 0.028 + l.userData.wingIdx) * 0.55;
+  });
+
+  if (p.frenzyTimer > 0) { p.frenzyTimer = Math.max(0, p.frenzyTimer - dt); if (p.frenzyTimer === 0) p.frenzyCount = 0; }
+  tyndallMotesMesh.position.copy(p.pos);
+  tyndallMotesMesh.rotation.y = now * 0.00018;
+  tyndallMotesMesh.visible = p.stage <= 2;
+
+  // 4. Plankton Cloud + Cilia Filter-Feeding + Nutrients
+  const pBodyR = p.visualScale * 0.42;
+  const eatR = pBodyR * 1.15;
+  const suctionR = pBodyR * (p.weapon === 'psionic' ? 4.0 : (p.weapon === 'tentacles' ? 3.3 : 2.3));
+  const maxBubble = Math.max(6.5, p.visualScale * 38);
+
+  for (let i = 0; i < state.planktonCloud.length; i++) {
+    const m = state.planktonCloud[i];
+    if (!m) continue;
+    m.x += Math.cos(now * 0.001 + m.driftAngle) * m.driftSpeed * p.visualScale * dt;
+    m.z += Math.sin(now * 0.001 + m.driftAngle) * m.driftSpeed * p.visualScale * dt;
+    m.y = m.baseY + Math.sin(now * 0.0035 + m.phase) * (p.visualScale * 0.18);
+    const dx = p.pos.x - m.x, dy = p.pos.y - m.y, dz = p.pos.z - m.z;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist < suctionR && dist > 0.001) {
+      const pull = (1 - dist / suctionR) * (5.2 + p.stage * 1.4) * dt;
+      m.x += dx * pull; m.y += dy * pull; m.z += dz * pull;
+    }
+    if (dist <= eatR + m.scale) { consumePlanktonMote(i); continue; }
+    if (i < PLANKTON_COUNT * 0.62 && dist > maxBubble) spawnOrRecyclePlanktonMote(i, true);
+    planktonDummy.position.set(m.x, m.y, m.z);
+    planktonDummy.rotation.set(now * 0.0015 + m.phase, now * 0.002 + i, 0);
+    planktonDummy.scale.setScalar(m.scale);
+    planktonDummy.updateMatrix();
+    planktonInstancedMesh.setMatrixAt(i, planktonDummy.matrix);
+  }
+  planktonInstancedMesh.instanceMatrix.needsUpdate = true;
+
+  for (let i = state.nutrients.length - 1; i >= 0; i--) {
+    const n = state.nutrients[i];
+    n.mesh.position.y = n.baseY + Math.sin(now * 0.003 + n.phase) * (p.visualScale * 0.22);
+    n.mesh.rotation.y += 0.025;
+    const dist = n.mesh.position.distanceTo(p.pos);
+    if (dist < suctionR * 0.9) n.mesh.position.lerp(p.pos, dt * 4.5);
+    if (dist < eatR + n.mesh.scale.x * 0.5) {
+      const pos = n.mesh.position.clone();
+      nutrientGroup.remove(n.mesh);
+      state.nutrients.splice(i, 1);
+      sfx.playEat(540);
+      gainBiomassAndDna(n.biomassValue, n.dnaType, pos, false);
+      spawnNutrientNode(null, true, false);
+    }
+  }
+
+  // 5. TOUGHER HEIGHT-STRATIFIED AI PREDATORS (With Real Lunges & Real Death!)
+  for (let i = state.creatures.length - 1; i >= 0; i--) {
+    const c = state.creatures[i];
+    if (c.stunTimer > 0) c.stunTimer = Math.max(0, c.stunTimer - dt);
+    if (c.lungeCooldown > 0) c.lungeCooldown = Math.max(0, c.lungeCooldown - dt);
+    c.changeDirTimer -= dt;
+
+    const isPred = c.role === 'stalker' || c.role === 'canopy_predator' || c.role === 'crown_apex';
+    const aiSpeed = ((c.role === 'micro_prey' ? 0.8 : (isPred ? 2.15 : 1.25)) + Math.pow(c.scale, 0.75) * 4.8) * state.difficulty;
+
+    if (c.changeDirTimer <= 0) {
+      c.changeDirTimer = 1.2 + Math.random() * 2.0;
+      c.vel.set((Math.random() - 0.5) * aiSpeed, (Math.random() - 0.5) * aiSpeed * 0.25, (Math.random() - 0.5) * aiSpeed);
+    }
+
+    const toPlayer = new THREE.Vector3().subVectors(p.pos, c.mesh.position);
+    const distP = toPlayer.length();
+    const isEdible = c.scale <= p.visualScale * 0.86;
+    const isDangerous = c.scale > p.visualScale * 1.15;
+
+    // Recycle far creatures around player's horizontal zone
+    if (Math.hypot(p.pos.x - c.mesh.position.x, p.pos.z - c.mesh.position.z) > maxBubble * 1.75) {
+      const a = Math.random() * Math.PI * 2;
+      const r = p.visualScale * (isPred ? (12 + Math.random() * 14) : (6 + Math.random() * 16));
+      c.mesh.position.x = p.pos.x + Math.cos(a) * r;
+      c.mesh.position.z = p.pos.z + Math.sin(a) * r;
+      const lf = getTopSurfaceYAtXZ(c.mesh.position.x, c.mesh.position.z);
+      if (c.role === 'canopy_predator' || c.role === 'crown_apex') {
+        c.mesh.position.y = lf + Math.max(3.5, p.visualScale * 14) + Math.random() * (p.visualScale * 16);
+      } else {
+        c.mesh.position.y = lf + c.scale * 0.7;
+      }
+    }
+
+    if (c.stunTimer > 0) {
+      c.vel.multiplyScalar(0.86);
+    } else if (isEdible) {
+      c.ringMat.color.setHex(0x10b981);
+      if (c.role === 'micro_prey' && distP < suctionR * 0.85) c.mesh.position.lerp(p.pos, dt * 4.2);
+      else if (distP < p.visualScale * 6.5) c.vel.addScaledVector(toPlayer.normalize(), -dt * aiSpeed * 1.15);
+    } else if (isDangerous) {
+      c.ringMat.color.setHex(0xf43f5e);
+      const chaseRange = (c.role === 'canopy_predator' || c.role === 'crown_apex')
+        ? (inHighHazard ? c.scale * 16.0 : c.scale * 4.8)
+        : (c.role === 'stalker' ? c.scale * 9.5 : c.scale * 6.5);
+      if (distP < chaseRange) {
+        const dir = toPlayer.normalize();
+        const aggroMult = (c.role === 'canopy_predator' || c.role === 'crown_apex') ? 2.15 : 1.55;
+        c.vel.addScaledVector(dir, dt * aiSpeed * aggroMult);
+        // Active Predator Lunge Burst!
+        if (c.lungeCooldown <= 0 && distP < chaseRange * 0.55) {
+          c.lungeCooldown = 3.2 + Math.random() * 2.0;
+          c.vel.addScaledVector(dir, aiSpeed * 0.95);
+        }
+      }
+    } else {
+      // Equal Rival (Amber) — fights back if close!
+      c.ringMat.color.setHex(0xf59e0b);
+      if (distP < c.scale * 5.0) c.vel.addScaledVector(toPlayer.normalize(), dt * aiSpeed * 0.9);
+    }
+
+    c.vel.clampLength(0.2, aiSpeed * 1.55);
+    c.mesh.position.addScaledVector(c.vel, dt);
+    c.mesh.lookAt(c.mesh.position.clone().add(c.vel));
+
+    const lFloor = getTopSurfaceYAtXZ(c.mesh.position.x, c.mesh.position.z);
+    if (c.role === 'canopy_predator' || c.role === 'crown_apex') {
+      const minCY = lFloor + Math.max(2.8, p.visualScale * 11);
+      if (c.mesh.position.y < minCY && !inHighHazard) { c.mesh.position.y = minCY; c.vel.y = Math.abs(c.vel.y) + 0.5; }
+      else if (c.mesh.position.y < lFloor + c.scale * 0.6) c.mesh.position.y = lFloor + c.scale * 0.6;
+    } else if (c.role === 'micro_prey' || c.role === 'prey') {
+      const cfY = lFloor + c.scale * 0.4;
+      const maxBY = lFloor + Math.min(2.5, 0.45 + p.visualScale * 2.2);
+      if (c.mesh.position.y < cfY) { c.mesh.position.y = cfY; c.vel.y = Math.abs(c.vel.y); }
+      if (c.mesh.position.y > maxBY) { c.mesh.position.y = maxBY; c.vel.y = -Math.abs(c.vel.y); }
+    } else {
+      if (c.mesh.position.y < lFloor + c.scale * 0.45) { c.mesh.position.y = lFloor + c.scale * 0.45; c.vel.y = Math.abs(c.vel.y); }
+    }
+    if (c.mesh.position.y > def.topY - c.scale) { c.mesh.position.y = def.topY - c.scale; c.vel.y = -Math.abs(c.vel.y); }
+
+    const crMax = Math.max(2.0, def.getRadiusAtY(c.mesh.position.y) - c.scale);
+    const crDist = Math.hypot(c.mesh.position.x, c.mesh.position.z);
+    if (crDist > crMax) {
+      c.mesh.position.x = (c.mesh.position.x / crDist) * crMax;
+      c.mesh.position.z = (c.mesh.position.z / crDist) * crMax;
+      c.vel.x *= -1; c.vel.z *= -1;
+    }
+
+    // Contact Collision
+    if (distP < eatR + c.scale * 0.42) {
+      if (isEdible) {
+        consumeCreature(i);
+      } else if (p.invulnTimer <= 0) {
+        const baseHit = c.role === 'crown_apex' ? 42 : (c.role === 'canopy_predator' ? 32 : (c.role === 'stalker' ? 22 : 14));
+        const armorMult = p.locomotion === 'walker' ? 0.75 : 1.0;
+        const dmg = Math.round(baseHit * state.difficulty * armorMult);
+        p.hp = Math.max(0, p.hp - dmg);
+        p.invulnTimer = 0.8;
+        state.screenShake = 0.75;
+        sfx.playHurt();
+
+        // Red damage vignette flash
+        const df = document.getElementById('damageFlash');
+        df.style.opacity = '1';
+        setTimeout(() => { df.style.opacity = '0'; }, 160);
+
+        const knock = p.pos.clone().sub(c.mesh.position).normalize();
+        p.vel.copy(knock).multiplyScalar(Math.max(7, baseStride * 1.45));
+        spawnFloatingText(`-${dmg} HP!`, p.pos, '#fb7185');
+        spawnParticleBurst(p.pos, 0xf43f5e, 10, p.visualScale);
+        updateHUD();
+
+        if (p.hp <= 0) {
+          handleDefeat();
+          return;
+        }
+      }
+    }
+  }
+
+  // 6. Particles & Glass Shards
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.life -= dt;
+    if (pt.isRing) {
+      const prog = 1 - pt.life / pt.maxLife;
+      pt.mesh.scale.setScalar(1 + prog * pt.maxScale);
+      pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
+    } else {
+      pt.mesh.position.addScaledVector(pt.vel, dt);
+      if (pt.isShard) {
+        pt.vel.y -= 18 * state.worldScale * dt;
+        pt.mesh.rotation.x += pt.rotVel.x;
+        pt.mesh.rotation.y += pt.rotVel.y;
+      }
+    }
+    if (pt.life <= 0) { fxGroup.remove(pt.mesh); state.particles.splice(i, 1); }
+  }
+
+  // 7. Scale-Adaptive Orbital Camera + Exponential Fog Clearing
+  const desiredDist = Math.max(2.1, Math.pow(p.visualScale, 0.82) * 8.0) * state.camZoomMult;
+  const cx = p.pos.x + Math.sin(state.camYaw) * Math.cos(state.camPitch) * desiredDist;
+  const cy = p.pos.y + Math.sin(state.camPitch) * desiredDist + p.visualScale * 0.4;
+  const cz = p.pos.z + Math.cos(state.camYaw) * Math.cos(state.camPitch) * desiredDist;
+
+  const shX = state.screenShake > 0 ? (Math.random() - 0.5) * state.screenShake * Math.max(0.25, p.visualScale * 0.22) : 0;
+  const shY = state.screenShake > 0 ? (Math.random() - 0.5) * state.screenShake * Math.max(0.25, p.visualScale * 0.22) : 0;
+  if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 1.9);
+
+  camera.position.lerp(new THREE.Vector3(cx + shX, Math.max(rawFloorY + 0.25, cy + shY), cz), Math.min(1, dt * 8.5));
+  camera.lookAt(p.pos.x, p.pos.y + p.visualScale * 0.2, p.pos.z);
+
+  const targetFog = Math.max(0.0009, 0.036 / Math.pow(p.visualScale / 0.14, 0.68));
+  scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetFog, dt * 2.0);
+
+  radarTick++;
+  if (radarTick % 3 === 0) {
+    renderBioSonar();
+    updateHUD();
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   18. HOME SCREEN & UI WIRE-UP
+---------------------------------------------------------------------------- */
+function renderHomeScreen() {
+  document.getElementById('homeEpBadge').textContent = `✦ ${saveData.ep} Eco-Points`;
+  document.getElementById('homeProgressText').textContent = `${saveData.cleared.length} / ${CAMPAIGN_LEVELS.length} Shattered`;
+
+  const grid = document.getElementById('levelGrid');
+  grid.innerHTML = '';
+  CAMPAIGN_LEVELS.forEach((lvl, idx) => {
+    const unlocked = idx === 0 || saveData.cleared.includes(lvl.level - 1) || saveData.cleared.includes(lvl.level);
+    const cleared = saveData.cleared.includes(lvl.level);
+    const card = document.createElement('button');
+    card.className = `level-card ${unlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}`;
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:11px; font-weight:800; color:#86d9be;">LEVEL ${lvl.level}</span>
+        <span class="badge" style="background:${cleared ? 'rgba(251,191,36,0.22)' : 'rgba(255,255,255,0.07)'}; color:${cleared ? '#fde68a' : (unlocked ? '#6ee7b7' : '#94a3b8')};">
+          ${cleared ? '★ Shattered' : (unlocked ? `+${lvl.rewardEP} EP` : '🔒 Locked')}
+        </span>
+      </div>
+      <div style="font-size:15px; font-weight:800; color:#fff;">${lvl.title}</div>
+      <div style="font-size:11px; color:#9ecfc0;">${lvl.biomeLabel}</div>
+      <div class="biome-bar">
+        <div style="width:${lvl.waterPct}%; background:#38bdf8;"></div>
+        <div style="width:${100 - lvl.waterPct}%; background:#4ade80;"></div>
+      </div>
+      <div style="font-size:11px; color:#7eb3a3;">Glass HP: ${lvl.glassMaxHp} · Threat: ${lvl.difficulty.toFixed(1)}×</div>
+    `;
+    card.onclick = () => {
+      sfx.init();
+      if (!unlocked) { showToast('Shatter the previous terrarium to unlock!', 'info'); return; }
+      loadLevel(lvl.level);
+    };
+    grid.appendChild(card);
+  });
+
+  // Render live rotating 3D terrarium preview on home screen
+  if (state.layers.length === 0) {
+    const l1 = CAMPAIGN_LEVELS[0];
+    state.vesselId = l1.vesselId; state.worldScale = l1.worldScale; state.waterPct = l1.waterPct;
+    state.layers = l1.layers.map(l => ({ ...l }));
+    setLightingMode(l1.lighting);
+    scene.fog.density = 0.0006;
+    rebuildVesselMesh();
+    rebuildSubstrateMeshes();
+    l1.decor.forEach(d => spawnDecorItem(d.id, d.x, d.z, d.scale));
+    playerGroup.visible = false;
+    planktonInstancedMesh.visible = false;
+    tyndallMotesMesh.visible = false;
+  }
+}
+
+function hideAllOverlays() {
+  ['homeOverlay', 'evoOverlay', 'pauseOverlay', 'resultOverlay', 'hud', 'builderUI', 'altitudeAlert']
+    .forEach(id => document.getElementById(id).classList.add('hidden'));
+}
+
+function returnToHub() {
+  state.mode = 'home';
+  hideAllOverlays();
+  document.getElementById('microscopeVignette').style.opacity = '0';
+  scene.fog.density = 0.0006;
+  renderHomeScreen();
+  document.getElementById('homeOverlay').classList.remove('hidden');
+}
+
+function togglePause(paused) {
+  state.mode = paused ? 'pause' : 'play';
+  document.getElementById('pauseOverlay').classList.toggle('hidden', !paused);
+}
+
+function applyHudCollapseState() {
+  const det = document.getElementById('hudLeftDetails');
+  const btn = document.getElementById('toggleLeftBtn');
+  det.classList.toggle('hidden', state.hudCollapsed);
+  btn.textContent = state.hudCollapsed ? '▸' : '▾';
+}
+function toggleHudCollapse() {
+  state.hudCollapsed = !state.hudCollapsed;
+  applyHudCollapseState();
+}
+
+function toggleMute() {
+  sfx.enabled = !sfx.enabled;
+  document.getElementById('muteBtn').textContent = sfx.enabled ? '🔊' : '🔇';
+  document.getElementById('homeMuteBtn').textContent = sfx.enabled ? '🔊 Sound' : '🔇 Muted';
+}
+
+function showToast(msg, kind = 'info') {
+  const box = document.getElementById('toastBox');
+  const el = document.createElement('div');
+  el.className = `toast toast-${kind}`;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => {
+    el.style.transition = 'opacity 0.3s ease';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 310);
+  }, 2800);
+}
+
+// Wire buttons
+document.getElementById('toggleLeftBtn').onclick = toggleHudCollapse;
+document.getElementById('morphBtn').onclick = () => { sfx.init(); openEvolutionModal(); };
+document.getElementById('closeEvoBtn').onclick = closeEvolutionModal;
+document.getElementById('muteBtn').onclick = toggleMute;
+document.getElementById('homeMuteBtn').onclick = toggleMute;
+document.getElementById('pauseBtn').onclick = () => togglePause(true);
+document.getElementById('resumeBtn').onclick = () => togglePause(false);
+document.getElementById('openMorphFromPauseBtn').onclick = () => { document.getElementById('pauseOverlay').classList.add('hidden'); openEvolutionModal(); };
+document.getElementById('restartBtn').onclick = () => {
+  if (state.isCustomRun) loadLevel(99, { ...saveData.custom, level: 99, title: 'My 3D Terrarium', worldScale: 34, glassMaxHp: 1100, breachBiomass: 950, difficulty: 1.2 });
+  else loadLevel(state.campaignLevel);
+};
+document.getElementById('quitToHubBtn').onclick = returnToHub;
+
+document.getElementById('openBuilderBtn').onclick = () => { sfx.init(); openBuilder(); };
+document.getElementById('builderBackBtn').onclick = returnToHub;
+document.getElementById('builderModeBtn').onclick = () => { state.builder.watchMode = !state.builder.watchMode; updateBuilderUI(); };
+document.getElementById('builderPlayBtn').onclick = () => {
+  sfx.init();
+  loadLevel(99, { ...saveData.custom, level: 99, title: 'My 3D Terrarium', worldScale: 34, glassMaxHp: 1100, breachBiomass: 950, difficulty: 1.2 });
+};
+document.getElementById('waterSlider').oninput = (e) => {
+  saveData.custom.waterPct = Number(e.target.value);
+  state.waterPct = saveData.custom.waterPct;
+  document.getElementById('waterSliderVal').textContent = `${state.waterPct}%`;
+  persistSave();
+  rebuildWaterSurface();
+  updateBuilderUI();
+};
+document.getElementById('moundSlider').oninput = (e) => {
+  saveData.custom.mound = parseFloat(e.target.value);
+  state.terrain.mound = saveData.custom.mound;
+  persistSave();
+  rebuildSubstrateMeshes();
+};
+document.getElementById('builderRandBtn').onclick = () => {
+  state.terrain.seed = Math.random() * 40;
+  saveData.custom.mound = +(Math.random() * 1.1 - 0.2).toFixed(2);
+  state.terrain.mound = saveData.custom.mound;
+  document.getElementById('moundSlider').value = saveData.custom.mound;
+  persistSave();
+  rebuildSubstrateMeshes();
+  sfx.playEat(420);
+};
+document.querySelectorAll('[data-btab]').forEach(b => b.onclick = () => {
+  state.builder.tab = b.dataset.btab;
+  updateBuilderUI();
+});
+
+document.getElementById('resultBuilderBtn').onclick = openBuilder;
+document.getElementById('resultRetryBtn').onclick = () => {
+  if (state.isCustomRun) loadLevel(99, { ...saveData.custom, level: 99, title: 'My 3D Terrarium', worldScale: 34, glassMaxHp: 1100, breachBiomass: 950, difficulty: 1.2 });
+  else loadLevel(state.campaignLevel);
+};
+document.getElementById('resultHubBtn').onclick = returnToHub;
+
+// Boot
 renderHomeScreen();
 requestAnimationFrame(animate);

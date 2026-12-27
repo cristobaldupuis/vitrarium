@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#061211" />
+  <meta name="theme-color" content="#040812" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>VITRARIUM 3D — Eat, Ascend, Evolve, Escape</title>
+  <title>VITRARIUM: Micro-Genesis 3D — Evolve, Ascend, Shatter the Glass</title>
   <style>
     * {
       box-sizing: border-box;
@@ -22,8 +22,8 @@
       height: 100dvh;
       overflow: hidden;
       overscroll-behavior: none;
-      background: #050f0e;
-      color: #e6f4ef;
+      background: #040812;
+      color: #e8f4f1;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
       font-size: 14px;
       touch-action: none;
@@ -34,7 +34,7 @@
       width: 100%;
       height: 100dvh;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 25%, #0d2422 0%, #050f0e 80%);
+      background: #040812;
     }
 
     #viewport {
@@ -44,7 +44,6 @@
       height: 100%;
       touch-action: none;
     }
-
     #viewport canvas {
       display: block;
       width: 100%;
@@ -52,27 +51,71 @@
       touch-action: none;
     }
 
+    /* Microscopic Vignette (fades smoothly from Epoch I um -> Epoch IV cm) */
+    #microscopeVignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+      opacity: 0.9;
+      transition: opacity 1.1s ease;
+      background: radial-gradient(circle at center, transparent 48%, rgba(3, 12, 24, 0.52) 82%, rgba(2, 6, 14, 0.9) 100%);
+      box-shadow: inset 0 0 85px rgba(16, 185, 129, 0.14);
+    }
+
+    /* Damage Flash Vignette */
+    #damageFlash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9;
+      opacity: 0;
+      background: radial-gradient(circle at center, transparent 40%, rgba(244, 63, 94, 0.58) 100%);
+      transition: opacity 0.14s ease-out;
+    }
+
     #joystickOverlay {
-      position: absolute;
+      position: fixed;
       inset: 0;
       pointer-events: none;
       z-index: 12;
     }
 
-    .glass {
-      background: rgba(7, 22, 20, 0.8);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(130, 230, 195, 0.2);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    #floatingLabels {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 14;
+      overflow: hidden;
     }
 
+    .float-pop {
+      position: fixed;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(5, 11, 22, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transform: translate(-50%, -50%);
+      transition: transform 0.7s ease-out, opacity 0.7s ease-out;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .glass {
+      background: rgba(7, 15, 28, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 226, 208, 0.18);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+    }
     .glass-strong {
-      background: rgba(6, 18, 17, 0.93);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(130, 230, 195, 0.28);
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.68);
+      background: rgba(6, 13, 25, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 226, 208, 0.26);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.72);
     }
 
     .btn {
@@ -80,39 +123,43 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      min-height: 44px;
-      padding: 10px 16px;
+      min-height: 42px;
+      padding: 8px 14px;
       border-radius: 12px;
       font-weight: 700;
-      font-size: 14px;
-      letter-spacing: 0.01em;
-      border: 1px solid rgba(150, 240, 210, 0.24);
-      background: rgba(18, 46, 42, 0.86);
+      font-size: 13px;
+      border: 1px solid rgba(148, 226, 208, 0.22);
+      background: rgba(15, 34, 48, 0.86);
       color: #ecfdf5;
       cursor: pointer;
-      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease;
     }
     .btn:active { transform: scale(0.95); }
-    .btn:hover { background: rgba(26, 66, 60, 0.96); border-color: rgba(150, 240, 210, 0.48); }
+    .btn:hover { background: rgba(22, 52, 70, 0.95); border-color: rgba(148, 226, 208, 0.45); }
 
     .btn-primary {
       background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);
       border-color: rgba(167, 243, 208, 0.55);
-      color: #03201a;
-      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.3);
+      color: #031e19;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.28);
     }
     .btn-amber {
       background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
       border-color: rgba(253, 230, 138, 0.5);
       color: #1f1302;
     }
-    .btn-ghost {
-      background: rgba(10, 28, 25, 0.62);
-      border-color: rgba(150, 240, 210, 0.18);
-      color: #c5e6dc;
+    .btn-purple {
+      background: linear-gradient(135deg, #a855f7 0%, #7e22ce 100%);
+      border-color: rgba(216, 180, 254, 0.55);
+      color: #ffffff;
     }
-    .btn-sm { min-height: 36px; padding: 6px 11px; font-size: 12px; border-radius: 10px; }
-    .btn-icon { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 11px; font-size: 17px; }
+    .btn-ghost {
+      background: rgba(9, 20, 34, 0.65);
+      border-color: rgba(148, 226, 208, 0.18);
+      color: #c2dfd8;
+    }
+    .btn-sm { min-height: 34px; padding: 5px 10px; font-size: 12px; border-radius: 10px; }
+    .btn-icon { width: 38px; height: 38px; min-height: 38px; padding: 0; border-radius: 11px; font-size: 16px; }
 
     .badge {
       display: inline-flex;
@@ -120,31 +167,31 @@
       gap: 4px;
       padding: 3px 8px;
       border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 11px;
+      font-weight: 800;
       line-height: 1.2;
       white-space: nowrap;
     }
 
+    .hidden { display: none !important; }
+
     .overlay {
-      position: absolute;
+      position: fixed;
       inset: 0;
-      z-index: 30;
+      z-index: 35;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-      background: radial-gradient(circle at 50% 25%, rgba(11, 34, 32, 0.72), rgba(4, 11, 10, 0.88));
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      background: radial-gradient(circle at 50% 25%, rgba(8, 22, 34, 0.72), rgba(3, 7, 14, 0.9));
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
     }
 
-    .hidden { display: none !important; }
-
-    .home-card {
+    .card-modal {
       width: 100%;
-      max-width: 800px;
+      max-width: 820px;
       max-height: 100%;
       overflow-y: auto;
       border-radius: 22px;
@@ -155,11 +202,11 @@
     }
 
     .title-glow {
-      font-size: clamp(28px, 6vw, 44px);
+      font-size: clamp(26px, 5.5vw, 42px);
       font-weight: 900;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       margin: 0;
-      background: linear-gradient(120deg, #a7f3d0 0%, #34d399 45%, #38bdf8 100%);
+      background: linear-gradient(120deg, #a7f3d0 0%, #34d399 42%, #38bdf8 78%, #c084fc 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       line-height: 1.08;
@@ -174,8 +221,8 @@
     .level-card {
       border-radius: 15px;
       padding: 12px;
-      background: rgba(13, 35, 32, 0.78);
-      border: 1px solid rgba(130, 230, 195, 0.18);
+      background: rgba(10, 24, 38, 0.8);
+      border: 1px solid rgba(148, 226, 208, 0.18);
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -186,11 +233,11 @@
     }
     .level-card:hover:not(.locked) {
       transform: translateY(-2px);
-      border-color: rgba(52, 211, 153, 0.65);
-      background: rgba(18, 49, 45, 0.92);
+      border-color: rgba(52, 211, 153, 0.7);
+      background: rgba(15, 36, 52, 0.94);
     }
-    .level-card.locked { opacity: 0.56; cursor: not-allowed; }
-    .level-card.cleared { border-color: rgba(251, 191, 36, 0.48); }
+    .level-card.locked { opacity: 0.54; cursor: not-allowed; }
+    .level-card.cleared { border-color: rgba(251, 191, 36, 0.52); }
 
     .biome-bar {
       height: 6px;
@@ -200,16 +247,18 @@
       background: rgba(255, 255, 255, 0.08);
     }
 
-    /* HUD */
+    /* =====================================================================
+       MOBILE-FIRST GAMEPLAY HUD (Compact, Collapsible, Zero Screen Clutter)
+    ===================================================================== */
     #hud {
-      position: absolute;
+      position: fixed;
       inset: 0;
-      z-index: 15;
+      z-index: 20;
       pointer-events: none;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     }
 
     .hud-top {
@@ -220,73 +269,118 @@
       width: 100%;
     }
 
-    .hud-panel {
-      pointer-events: auto;
-      border-radius: 14px;
-      padding: 8px 11px;
-    }
-
     .hud-left {
-      flex: 1;
-      max-width: 330px;
-      min-width: 0;
+      pointer-events: auto;
+      border-radius: 16px;
+      padding: 8px 11px;
+      width: min(295px, calc(100vw - 122px));
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
 
-    .hud-right {
+    .hud-right-col {
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: flex-end;
       gap: 6px;
       flex-shrink: 0;
     }
 
+    .hud-actions-row {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
     .bar-track {
       width: 100%;
-      height: 8px;
+      height: 7px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.1);
       overflow: hidden;
+      position: relative;
     }
     .bar-fill { height: 100%; border-radius: 999px; transition: width 0.14s ease; }
 
     .dna-bar {
       width: 100%;
-      height: 7px;
+      height: 6px;
       border-radius: 999px;
       overflow: hidden;
       display: flex;
       background: rgba(255, 255, 255, 0.08);
     }
-    .dna-seg { height: 100%; transition: width 0.25s ease; }
+    .dna-seg { height: 100%; transition: width 0.2s ease; }
 
-    /* Vertical Altitude & Danger Strata Gauge */
+    /* Bio-Sonar Radar (Compact on Mobile, Crisp on Desktop) */
+    #sonarWrap {
+      pointer-events: auto;
+      border-radius: 16px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    #sonarCanvas {
+      border-radius: 50%;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      background: rgba(4, 10, 20, 0.92);
+      width: 86px;
+      height: 86px;
+    }
+    @media (min-width: 768px) {
+      #sonarCanvas { width: 104px; height: 104px; }
+    }
+
+    /* High-Altitude Canopy Hazard Banner */
+    #altitudeAlert {
+      position: fixed;
+      top: max(72px, calc(env(safe-area-inset-top) + 64px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 24;
+      pointer-events: none;
+      width: min(92vw, 390px);
+      border-radius: 14px;
+      padding: 8px 12px;
+      background: rgba(120, 22, 36, 0.92);
+      border: 1.5px solid rgba(251, 113, 133, 0.85);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      text-align: center;
+      animation: pulseWarn 1.1s infinite;
+    }
+    @keyframes pulseWarn {
+      0%, 100% { border-color: rgba(251, 113, 133, 0.55); }
+      50% { border-color: rgba(251, 113, 133, 1); }
+    }
+
+    /* Vertical Altitude & Danger Strata Bar */
     #altitudeGauge {
-      position: absolute;
-      right: max(12px, env(safe-area-inset-right));
-      top: 50%;
-      transform: translateY(-56%);
-      width: 34px;
-      height: min(210px, 34dvh);
-      border-radius: 17px;
-      padding: 6px 5px;
+      position: fixed;
+      right: max(10px, env(safe-area-inset-right));
+      top: 52%;
+      transform: translateY(-55%);
+      width: 30px;
+      height: min(175px, 28dvh);
+      border-radius: 15px;
+      padding: 5px 4px;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 4px;
       pointer-events: none;
+      z-index: 18;
     }
-
     .alt-track {
       position: relative;
       flex: 1;
-      width: 10px;
+      width: 9px;
       border-radius: 999px;
-      background: linear-gradient(180deg, #f43f5e 0%, #f59e0b 42%, #10b981 100%);
-      overflow: visible;
+      background: linear-gradient(180deg, #f43f5e 0%, #f59e0b 44%, #10b981 100%);
     }
-
     #altWaterLine {
       position: absolute;
       left: -4px;
@@ -295,181 +389,199 @@
       background: #38bdf8;
       box-shadow: 0 0 6px #38bdf8;
     }
-
     #altMarker {
       position: absolute;
       left: 50%;
       transform: translate(-50%, 50%);
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
       border-radius: 50%;
       background: #ffffff;
       border: 2.5px solid #10b981;
-      box-shadow: 0 0 10px rgba(255,255,255,0.85);
-      transition: bottom 0.08s linear;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.85);
     }
 
+    /* Bottom Dual-Thumb Mobile & Desktop Bar */
     .hud-bottom {
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       width: 100%;
     }
 
-    .controls-hint {
-      font-size: 12px;
-      color: rgba(210, 240, 230, 0.78);
+    .bottom-left-info {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      align-items: flex-start;
+      max-width: 48%;
+    }
+
+    .desktop-keys {
+      font-size: 11px;
+      color: rgba(203, 232, 224, 0.78);
       padding: 6px 10px;
       border-radius: 10px;
-      max-width: 360px;
       line-height: 1.35;
     }
 
-    /* Mobile-First Right-Hand 3D Controls Cluster (UP / DOWN + ABILITY) */
-    .right-controls {
+    /* Right-Hand Mobile Action Cluster (UP/DOWN + STRIKE + SKILL + SURGE) */
+    .thumb-cluster {
       pointer-events: auto;
       display: flex;
       align-items: flex-end;
-      gap: 10px;
+      gap: 8px;
       margin-left: auto;
     }
 
-    .vert-stack {
+    .vert-col {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
 
-    .vert-btn {
-      width: 54px;
-      height: 54px;
-      border-radius: 16px;
-      border: 1.5px solid rgba(130, 230, 195, 0.45);
-      background: rgba(9, 34, 31, 0.85);
+    .pad-btn {
+      width: 50px;
+      height: 50px;
+      border-radius: 15px;
+      border: 1.5px solid rgba(148, 226, 208, 0.38);
+      background: rgba(8, 26, 38, 0.86);
       color: #ecfdf5;
       font-weight: 800;
-      font-size: 13px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       touch-action: none;
-      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
       transition: transform 0.08s ease, background 0.1s ease;
     }
-    .vert-btn.pressed, .vert-btn:active {
+    .pad-btn.pressed, .pad-btn:active {
       transform: scale(0.92);
-      background: rgba(16, 185, 129, 0.48);
+      background: rgba(16, 185, 129, 0.45);
       border-color: #6ee7b7;
     }
 
-    #abilityBtn {
-      pointer-events: auto;
-      width: 72px;
-      height: 72px;
+    .skill-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .action-orb {
+      width: 66px;
+      height: 66px;
       border-radius: 50%;
-      border: 2px solid rgba(110, 231, 183, 0.78);
-      background: radial-gradient(circle at 35% 30%, rgba(16, 185, 129, 0.94), rgba(6, 78, 59, 0.95));
+      border: 2px solid rgba(251, 113, 133, 0.85);
+      background: radial-gradient(circle at 35% 30%, rgba(244, 63, 94, 0.94), rgba(136, 19, 55, 0.96));
       color: #ffffff;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(16, 185, 129, 0.35);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), 0 0 16px rgba(244, 63, 94, 0.35);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       touch-action: none;
-      transition: transform 0.1s ease, filter 0.15s ease;
-      flex-shrink: 0;
+      transition: transform 0.08s ease, filter 0.12s ease;
     }
-    #abilityBtn:active { transform: scale(0.91); }
-    #abilityBtn.cooling {
-      filter: saturate(0.35) brightness(0.68);
-      border-color: rgba(148, 163, 184, 0.4);
-    }
-    #abilityBtn .ab-icon { font-size: 22px; line-height: 1; }
-    #abilityBtn .ab-label { font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; margin-top: 2px; }
+    .action-orb:active { transform: scale(0.91); }
+    .action-orb.cooling { filter: saturate(0.35) brightness(0.68); }
 
-    /* Floating Popups & Toasts */
+    .skill-orb {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 2px solid rgba(192, 132, 252, 0.8);
+      background: radial-gradient(circle at 35% 30%, rgba(168, 85, 247, 0.94), rgba(88, 28, 135, 0.96));
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .skill-orb:active { transform: scale(0.91); }
+    .skill-orb.cooling { filter: saturate(0.35) brightness(0.68); }
+
+    /* Toasts */
     #toastBox {
-      position: absolute;
-      top: max(84px, calc(env(safe-area-inset-top) + 74px));
+      position: fixed;
+      bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
       left: 50%;
       transform: translateX(-50%);
-      z-index: 25;
+      z-index: 28;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 6px;
       pointer-events: none;
-      width: min(90vw, 430px);
+      width: min(92vw, 430px);
     }
-
     .toast {
       padding: 7px 14px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 800;
       text-align: center;
-      animation: toastIn 0.24s ease-out;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+      animation: toastPop 0.22s ease-out;
     }
-    .toast-prey { background: rgba(6, 78, 59, 0.92); border: 1px solid #34d399; color: #a7f3d0; }
-    .toast-danger { background: rgba(127, 29, 29, 0.94); border: 1px solid #fb7185; color: #ffe4e6; }
-    .toast-info { background: rgba(12, 42, 56, 0.92); border: 1px solid #38bdf8; color: #e0f2fe; }
-    .toast-gold { background: rgba(92, 53, 8, 0.94); border: 1px solid #fbbf24; color: #fef3c7; }
+    .toast-prey { background: rgba(6, 78, 59, 0.94); border: 1px solid #34d399; color: #a7f3d0; }
+    .toast-danger { background: rgba(136, 19, 55, 0.95); border: 1px solid #fb7185; color: #ffe4e6; }
+    .toast-info { background: rgba(12, 42, 66, 0.94); border: 1px solid #38bdf8; color: #e0f2fe; }
+    .toast-gold { background: rgba(92, 53, 8, 0.95); border: 1px solid #fbbf24; color: #fef3c7; }
+    .toast-purple { background: rgba(76, 29, 149, 0.95); border: 1px solid #c084fc; color: #f3e8ff; }
 
-    @keyframes toastIn {
-      from { opacity: 0; transform: translateY(-8px) scale(0.95); }
+    @keyframes toastPop {
+      from { opacity: 0; transform: translateY(6px) scale(0.95); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    .evo-card-grid {
+    /* Evolution Modal */
+    .evo-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
-      width: 100%;
     }
     @media (max-width: 680px) {
-      .evo-card-grid { grid-template-columns: 1fr; }
+      .evo-grid { grid-template-columns: 1fr; }
     }
-
-    .evo-choice {
+    .evo-card {
       border-radius: 16px;
       padding: 13px;
-      background: rgba(11, 31, 29, 0.9);
-      border: 1.5px solid rgba(130, 230, 195, 0.22);
+      background: rgba(10, 22, 36, 0.9);
+      border: 1.5px solid rgba(148, 226, 208, 0.2);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
       text-align: left;
       color: inherit;
       cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      transition: transform 0.12s ease, border-color 0.14s ease;
     }
-    .evo-choice:hover {
-      transform: translateY(-2px);
+    .evo-card:hover { transform: translateY(-2px); border-color: #34d399; }
+    .evo-card.active {
       border-color: #34d399;
-      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.22);
-    }
-    .evo-choice.diet-match {
-      border-color: rgba(251, 191, 36, 0.65);
-      background: linear-gradient(180deg, rgba(35, 42, 18, 0.92), rgba(11, 31, 29, 0.95));
+      background: linear-gradient(180deg, rgba(12, 56, 48, 0.92), rgba(10, 22, 36, 0.95));
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.4);
     }
 
-    /* 3D Builder UI */
+    /* 3D Terrarium Studio Builder UI */
     #builderUI {
-      position: absolute;
+      position: fixed;
       inset: 0;
-      z-index: 20;
+      z-index: 22;
       pointer-events: none;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     }
-
     .builder-bar {
       pointer-events: auto;
       border-radius: 16px;
@@ -478,7 +590,6 @@
       flex-direction: column;
       gap: 8px;
     }
-
     .tool-strip {
       display: flex;
       gap: 6px;
@@ -487,14 +598,13 @@
       scrollbar-width: none;
     }
     .tool-strip::-webkit-scrollbar { display: none; }
-
     .tool-pill {
       flex-shrink: 0;
-      min-height: 40px;
+      min-height: 38px;
       padding: 6px 11px;
       border-radius: 11px;
-      border: 1px solid rgba(140, 230, 200, 0.2);
-      background: rgba(13, 35, 32, 0.85);
+      border: 1px solid rgba(148, 226, 208, 0.2);
+      background: rgba(12, 29, 44, 0.88);
       color: #dff7ef;
       font-size: 12px;
       font-weight: 700;
@@ -508,29 +618,27 @@
       background: rgba(16, 185, 129, 0.28);
       border-color: #34d399;
       color: #a7f3d0;
-      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35);
     }
-
     .tab-btn {
       flex: 1;
-      min-height: 36px;
+      min-height: 34px;
       border-radius: 10px;
-      border: 1px solid rgba(140, 230, 200, 0.16);
-      background: rgba(10, 26, 24, 0.7);
-      color: #9ec5ba;
+      border: 1px solid rgba(148, 226, 208, 0.16);
+      background: rgba(9, 22, 34, 0.72);
+      color: #9bc4bc;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
     }
     .tab-btn.active {
-      background: rgba(16, 185, 129, 0.25);
-      border-color: rgba(52, 211, 153, 0.6);
+      background: rgba(16, 185, 129, 0.26);
+      border-color: rgba(52, 211, 153, 0.65);
       color: #ecfdf5;
     }
 
-    @media (max-width: 560px) {
-      .controls-hint { display: none; }
-      .home-card { padding: 14px; }
+    @media (max-width: 640px) {
+      .desktop-keys { display: none; }
+      .card-modal { padding: 14px; }
       .level-grid { grid-template-columns: 1fr; }
     }
   </style>
@@ -538,107 +646,167 @@
 <body>
 <div id="app">
   <div id="viewport"></div>
+  <div id="microscopeVignette"></div>
+  <div id="damageFlash"></div>
   <canvas id="joystickOverlay"></canvas>
+  <div id="floatingLabels"></div>
   <div id="toastBox"></div>
+
+  <!-- HIGH-ALTITUDE CANOPY PREDATOR WARNING -->
+  <div id="altitudeAlert" class="hidden">
+    <div style="font-size:11px; font-weight:900; color:#fda4af; letter-spacing:0.05em; text-transform:uppercase;">
+      ⚠ HIGH-ALTITUDE CANOPY HAZARD · <span id="altAlertDist">DANGER</span>
+    </div>
+    <div style="font-size:11px; color:#ffe4e6; margin-top:2px;">
+      Giant canopy hunters patrol up here! Press <strong>▼ DOWN</strong> (or <strong>C</strong>) to dive back to the bottom!
+    </div>
+  </div>
 
   <!-- GAMEPLAY HUD -->
   <div id="hud" class="hidden">
     <div class="hud-top">
-      <div class="hud-panel glass hud-left">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+      <!-- Compact Collapsible Left Status Card -->
+      <div class="glass hud-left">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
           <div style="min-width:0;">
-            <div id="hudSpecies" style="font-weight:800; font-size:13px; color:#ecfdf5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Pond Amoeba</div>
-            <div id="hudStage" style="font-size:12px; color:#86d9be;">Stage 1 / 5 · Dewdrop Jar</div>
+            <div style="display:flex; align-items:center; gap:5px;">
+              <span id="hudSpecies" style="font-weight:800; font-size:13px; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Proto-Cell</span>
+              <span id="hudEpochPill" class="badge" style="background:rgba(16,185,129,0.2); color:#6ee7b7; border:1px solid rgba(52,211,153,0.35);">Epoch I</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:#86d9be; margin-top:1px;">
+              <span id="hudRealSize" style="font-weight:800; color:#6ee7b7;">16.0 μm</span>
+              <span>·</span>
+              <span id="hudWallBL" style="color:#7dd3fc;">980 BL to glass</span>
+            </div>
           </div>
-          <span id="hudSealBadge" class="badge" style="background:rgba(251,191,36,0.16); color:#fcd34d; border:1px solid rgba(251,191,36,0.35);">🔒 Lid 100%</span>
+          <button id="toggleLeftBtn" class="btn btn-sm btn-ghost" style="min-height:28px; padding:2px 8px;" title="Collapse/Expand HUD">▾</button>
         </div>
 
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+        <!-- Always visible HP + Biomass micro-bars -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px;">
           <div>
-            <div style="display:flex; justify-content:space-between; font-size:11px; color:#a7f3d0; margin-bottom:2px;">
-              <span>Vitality</span><span id="hudHpText">100/100</span>
+            <div style="display:flex; justify-content:space-between; font-size:10px; color:#fda4af; font-weight:700; margin-bottom:2px;">
+              <span>❤ HP</span><span id="hudHpText">100/100</span>
             </div>
-            <div class="bar-track"><div id="hudHpBar" class="bar-fill" style="width:100%; background:linear-gradient(90deg,#10b981,#34d399);"></div></div>
+            <div class="bar-track"><div id="hudHpBar" class="bar-fill" style="width:100%; background:linear-gradient(90deg,#f43f5e,#10b981);"></div></div>
           </div>
           <div>
-            <div style="display:flex; justify-content:space-between; font-size:11px; color:#bae6fd; margin-bottom:2px;">
-              <span>Evolution XP</span><span id="hudXpText">0%</span>
+            <div style="display:flex; justify-content:space-between; font-size:10px; color:#6ee7b7; font-weight:700; margin-bottom:2px;">
+              <span>🧬 Mass</span><span id="hudBioText">12/1000</span>
             </div>
-            <div class="bar-track"><div id="hudXpBar" class="bar-fill" style="width:0%; background:linear-gradient(90deg,#0ea5e9,#38bdf8);"></div></div>
+            <div class="bar-track"><div id="hudBioBar" class="bar-fill" style="width:2%; background:linear-gradient(90deg,#14b8a6,#38bdf8,#a855f7);"></div></div>
           </div>
         </div>
 
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#a7c7be; margin-bottom:2px;">
-            <span>Diet DNA</span>
-            <span id="hudDietLabels" style="display:flex; gap:6px; font-weight:700;">
-              <span style="color:#4ade80;">🌿0</span>
-              <span style="color:#38bdf8;">💧0</span>
-              <span style="color:#fb7185;">🧪0</span>
-              <span style="color:#fbbf24;">🛡0</span>
-            </span>
+        <!-- Collapsible Detail Body -->
+        <div id="hudLeftDetails" style="display:flex; flex-direction:column; gap:5px; padding-top:4px; border-top:1px solid rgba(255,255,255,0.08);">
+          <div style="display:flex; align-items:center; justify-content:space-between; font-size:10px;">
+            <span id="hudScaleComp" style="color:#fde68a; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🔬 Sand grains are boulders</span>
+            <span id="hudGlassBadge" style="color:#7dd3fc; font-weight:800; flex-shrink:0;">🛡 Glass 100%</span>
           </div>
-          <div class="dna-bar">
-            <div id="dnaChloro" class="dna-seg" style="width:25%; background:#4ade80;"></div>
-            <div id="dnaSwift" class="dna-seg" style="width:25%; background:#38bdf8;"></div>
-            <div id="dnaToxin" class="dna-seg" style="width:25%; background:#fb7185;"></div>
-            <div id="dnaChitin" class="dna-seg" style="width:25%; background:#fbbf24;"></div>
+          <div style="display:flex; align-items:center; justify-content:space-between; font-size:10px; color:#a9d1c8;">
+            <span>ATP <strong id="hudAtpText" style="color:#fcd34d;">100%</strong></span>
+            <span id="hudSiegeStatus" style="color:#fda4af; font-weight:700;">🔒 Too tiny to crack</span>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:10px; color:#a9d1c8; margin-bottom:2px;">
+              <span>Diet DNA</span>
+              <span id="hudDnaNums" style="display:flex; gap:6px; font-weight:800;">
+                <span style="color:#fb7185;">🥩1</span>
+                <span style="color:#2dd4bf;">🌿1</span>
+                <span style="color:#c084fc;">🔮1</span>
+              </span>
+            </div>
+            <div class="dna-bar">
+              <div id="dnaRed" class="dna-seg" style="width:33%; background:#f43f5e;"></div>
+              <div id="dnaTeal" class="dna-seg" style="width:34%; background:#14b8a6;"></div>
+              <div id="dnaPurple" class="dna-seg" style="width:33%; background:#a855f7;"></div>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="hud-right">
-        <button id="muteBtn" class="btn btn-icon glass" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
-        <button id="pauseBtn" class="btn btn-icon glass" title="Pause" aria-label="Pause">⏸</button>
+      <!-- Right Controls + Compact Bio-Sonar Radar -->
+      <div class="hud-right-col">
+        <div class="hud-actions-row">
+          <button id="morphBtn" class="btn btn-sm btn-purple" title="Open DNA Morph Chamber (M)">
+            <span>🧬</span><span id="morphBadge">1</span>
+          </button>
+          <button id="muteBtn" class="btn btn-icon glass" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+          <button id="pauseBtn" class="btn btn-icon glass" title="Pause" aria-label="Pause">⏸</button>
+        </div>
+
+        <div id="sonarWrap" class="glass">
+          <div style="display:flex; align-items:center; justify-content:space-between; width:100%; font-size:9px; font-weight:800; color:#6ee7b7; padding:0 2px;">
+            <span>● SONAR</span>
+            <span id="sonarRangeLbl" style="color:#94a3b8;">38u</span>
+          </div>
+          <canvas id="sonarCanvas" width="104" height="104"></canvas>
+        </div>
       </div>
     </div>
 
-    <!-- Vertical Depth / Danger Strata Gauge -->
+    <!-- Vertical Altitude & Danger Strata Bar -->
     <div id="altitudeGauge" class="glass">
-      <span style="font-size:11px; font-weight:800; color:#fde68a;" title="Escape Lid">🔓</span>
+      <span style="font-size:10px;" title="Top Lid">🔓</span>
       <div class="alt-track">
-        <div id="altWaterLine" style="bottom:80%;"></div>
-        <div id="altMarker" style="bottom:8%;"></div>
+        <div id="altWaterLine" style="bottom:78%;"></div>
+        <div id="altMarker" style="bottom:5%;"></div>
       </div>
-      <span id="altZoneLabel" style="font-size:10px; font-weight:800; color:#6ee7b7;">LOW</span>
+      <span id="altZoneLbl" style="font-size:9px; font-weight:900; color:#6ee7b7;">LOW</span>
     </div>
 
+    <!-- Bottom Mobile-First Dual-Thumb Cluster + Desktop Legend -->
     <div class="hud-bottom">
-      <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
-        <div id="zonePill" class="badge glass" style="color:#6ee7b7;">🟢 Nursery Floor · Water</div>
-        <div class="controls-hint glass">
-          💻 WASD Move · Space/E Up · Shift/Q Down · Drag Orbit · Click/F Ability<br />
-          📱 Left-Drag Move · Right ▲/▼ Ascend/Descend · Tap Button Ability
+      <div class="bottom-left-info">
+        <div id="zonePill" class="badge glass" style="color:#6ee7b7;">🟢 Substrate Floor · Water</div>
+        <div class="desktop-keys glass">
+          💻 <strong>WASD</strong> Move · <strong>Space / C</strong> Up / Dive · <strong>Shift</strong> Surge · <strong>E / Click</strong> Strike · <strong>Q</strong> Skill · <strong>Drag</strong> Orbit
         </div>
       </div>
 
-      <div class="right-controls">
-        <div class="vert-stack">
-          <button id="upBtn" class="vert-btn" aria-label="Ascend Up">
-            <span style="font-size:16px; line-height:1;">▲</span>
-            <span style="font-size:10px;">UP</span>
+      <div class="thumb-cluster">
+        <!-- Vertical Ascend / Descend Buttons -->
+        <div class="vert-col">
+          <button id="upBtn" class="pad-btn" aria-label="Ascend Up">
+            <span style="font-size:15px; line-height:1;">▲</span>
+            <span style="font-size:9px;">UP</span>
           </button>
-          <button id="downBtn" class="vert-btn" aria-label="Descend Down">
-            <span style="font-size:16px; line-height:1;">▼</span>
-            <span style="font-size:10px;">DOWN</span>
+          <button id="downBtn" class="pad-btn" aria-label="Dive Down">
+            <span style="font-size:15px; line-height:1;">▼</span>
+            <span style="font-size:9px;">DIVE</span>
           </button>
         </div>
-        <button id="abilityBtn" aria-label="Use Evolved Ability">
-          <span class="ab-icon" id="abIcon">💨</span>
-          <span class="ab-label" id="abLabel">Burst</span>
+
+        <!-- Special Skill + Sprint Surge -->
+        <div class="skill-col">
+          <button id="surgeBtn" class="pad-btn" style="height:44px; border-color:rgba(251,191,36,0.55); color:#fde68a;" aria-label="Boost Surge">
+            <span style="font-size:14px; line-height:1;">⚡</span>
+            <span style="font-size:9px;">SURGE</span>
+          </button>
+          <button id="skillBtn" class="skill-orb" aria-label="Special Skill">
+            <span id="skillIcon" style="font-size:18px; line-height:1;">🌀</span>
+            <span id="skillLbl" style="font-size:9px; font-weight:800;">SKILL</span>
+          </button>
+        </div>
+
+        <!-- Primary Attack / Glass Siege Strike -->
+        <button id="attackBtn" class="action-orb" aria-label="Primary Strike">
+          <span id="attackIcon" style="font-size:22px; line-height:1;">🦷</span>
+          <span id="attackLbl" style="font-size:10px; font-weight:900;">BITE</span>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- 3D TERRARIUM BUILDER MINIGAME UI -->
+  <!-- 3D TERRARIUM ARCHITECT STUDIO UI -->
   <div id="builderUI" class="hidden">
     <div class="builder-bar glass" style="flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <button id="builderBackBtn" class="btn btn-sm btn-ghost">← Hub</button>
         <div>
-          <div style="font-weight:800; font-size:14px; color:#ecfdf5;">3D Terrarium Studio</div>
-          <div id="builderStats" style="font-size:12px; color:#86d9be;">Water 50% · Drag to orbit 3D glass</div>
+          <div style="font-weight:800; font-size:14px; color:#fff;">3D Terrarium Architect</div>
+          <div id="builderStats" style="font-size:11px; color:#86d9be;">Drag to orbit · Tap glass to place</div>
         </div>
       </div>
       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -650,23 +818,21 @@
 
     <div id="builderPalette" class="builder-bar glass">
       <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:12px;">
-        <label style="display:flex; align-items:center; gap:8px; color:#bae6fd; font-weight:700; flex:1; min-width:170px;">
-          💧 Water Level
-          <input id="waterSlider" type="range" min="0" max="90" value="50" style="flex:1; accent-color:#38bdf8;" />
+        <label style="display:flex; align-items:center; gap:8px; color:#7dd3fc; font-weight:700; flex:1; min-width:165px;">
+          💧 Water
+          <input id="waterSlider" type="range" min="0" max="88" value="50" style="flex:1; accent-color:#38bdf8;" />
           <span id="waterSliderVal">50%</span>
         </label>
-        <div style="display:flex; align-items:center; gap:4px;">
-          <span style="color:#9ec5ba; font-weight:700;">Drop Layer:</span>
-          <button class="btn btn-sm btn-ghost layer-btn active" data-layer="low">Low</button>
-          <button class="btn btn-sm btn-ghost layer-btn" data-layer="mid">Mid</button>
-          <button class="btn btn-sm btn-ghost layer-btn" data-layer="high">High</button>
-        </div>
+        <label style="display:flex; align-items:center; gap:6px; color:#86efac; font-weight:700; flex:1; min-width:140px;">
+          ⛰ Mound
+          <input id="moundSlider" type="range" min="-0.5" max="1.2" step="0.05" value="0.45" style="flex:1; accent-color:#10b981;" />
+        </label>
       </div>
       <div style="display:flex; gap:6px; align-items:center;">
-        <button class="tab-btn active" data-btab="flora">🌿 Flora &amp; Ledges</button>
-        <button class="tab-btn" data-btab="fauna">🦎 3D Fauna</button>
-        <button class="tab-btn" data-btab="vessel">🏺 Glass Vessel</button>
-        <button id="builderRandBtn" class="btn btn-sm btn-ghost" title="Randomize Ecosystem">🎲</button>
+        <button class="tab-btn active" data-btab="flora">🌿 3D Flora</button>
+        <button class="tab-btn" data-btab="substrate">🪨 Substrate</button>
+        <button class="tab-btn" data-btab="vessel">🏺 Vessel &amp; Light</button>
+        <button id="builderRandBtn" class="btn btn-sm btn-ghost" title="Resculpt Terrain">🎲</button>
       </div>
       <div id="builderTools" class="tool-strip"></div>
     </div>
@@ -674,80 +840,89 @@
 
   <!-- HOME / CAMPAIGN OVERLAY -->
   <div id="homeOverlay" class="overlay">
-    <div class="home-card glass-strong">
+    <div class="card-modal glass-strong">
       <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
         <div>
-          <span class="badge" style="background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.35); margin-bottom:6px;">3D VERTICAL ECOSYSTEM</span>
-          <h1 class="title-glow">VITRARIUM 3D</h1>
+          <span class="badge" style="background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(52,211,153,0.35); margin-bottom:6px;">MICRO-TO-MACRO 3D EVOLUTION</span>
+          <h1 class="title-glow">VITRARIUM</h1>
           <p style="margin:4px 0 0; color:#a9d4c7; font-size:13px; max-width:520px; line-height:1.45;">
-            Begin as a microscopic cell at the bottom of a living 3D glass terrarium. Swim, climb, and ascend into deadlier upper layers—the higher you go, the tougher the predators. Evolve from what you eat and shatter the lid at the top to escape!
+            Begin as a <strong>16 μm</strong> single cell where sand grains are giant boulders and glass walls sit 1,000 body-lengths away. Survive shifting predators, avoid high-altitude canopy hunters until you evolve, grow into a <strong>20 cm Apex Titan</strong>, and shatter the glass to escape!
           </p>
         </div>
         <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
           <span id="homeEpBadge" class="badge" style="background:rgba(251,191,36,0.18); color:#fde68a; border:1px solid rgba(251,191,36,0.45); font-size:13px; padding:5px 11px;">✦ 120 Eco-Points</span>
           <div style="display:flex; gap:6px;">
             <button id="homeMuteBtn" class="btn btn-sm btn-ghost">🔊 Sound</button>
-            <button id="openBuilderBtn" class="btn btn-sm btn-amber">🏺 3D Terrarium Studio</button>
+            <button id="openBuilderBtn" class="btn btn-sm btn-amber">🏺 Terrarium Studio</button>
           </div>
         </div>
       </div>
 
-      <div style="display:flex; gap:8px; flex-wrap:wrap; font-size:12px;">
-        <span class="badge" style="background:rgba(16,185,129,0.14); color:#6ee7b7;">🟢 Bottom: Safe Spores</span>
-        <span class="badge" style="background:rgba(245,158,11,0.14); color:#fcd34d;">🟡 Mid: Hunting Strata (2× XP)</span>
-        <span class="badge" style="background:rgba(244,63,94,0.16); color:#fda4af;">🔴 Crown: Apex Guardian &amp; Exit Lid</span>
+      <div style="display:flex; gap:7px; flex-wrap:wrap; font-size:11px;">
+        <span class="badge" style="background:rgba(16,185,129,0.15); color:#6ee7b7;">🟢 Bottom Floor: Plankton &amp; Micro-Prey</span>
+        <span class="badge" style="background:rgba(245,158,11,0.15); color:#fcd34d;">🟡 Mid-Height: Stalking Hunters</span>
+        <span class="badge" style="background:rgba(244,63,94,0.16); color:#fda4af;">🔴 Upper Canopy: Deadly Aerial Apexes</span>
       </div>
 
       <div>
         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-          <span style="font-weight:800; font-size:13px; color:#d1fae5; letter-spacing:0.04em; text-transform:uppercase;">Select 3D Terrarium</span>
-          <span id="homeProgressText" style="font-size:12px; color:#86d9be;">0 / 5 Escaped</span>
+          <span style="font-weight:800; font-size:12px; color:#d1fae5; letter-spacing:0.05em; text-transform:uppercase;">Select 3D Terrarium Continent</span>
+          <span id="homeProgressText" style="font-size:12px; color:#86d9be;">0 / 5 Shattered</span>
         </div>
         <div id="levelGrid" class="level-grid"></div>
       </div>
 
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:4px; border-top:1px solid rgba(130,230,195,0.14); font-size:12px; color:#86b5a8;">
-        <span>📱 Mobile: Left-drag to move · ▲/▼ to go Up/Down · Drag right to orbit 3D</span>
-        <span>💻 Desktop: WASD + Space (Up) / Shift (Down) · Drag to orbit · Click/F Ability</span>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:6px; border-top:1px solid rgba(148,226,208,0.14); font-size:11px; color:#86b5a8;">
+        <span>📱 Mobile: Left-drag steer · ▲/▼ Up/Dive · Right-drag orbit · Tap Bite/Skill</span>
+        <span>💻 Desktop: WASD · Space/C Up/Dive · Shift Surge · E/Click Bite · Q Skill · Drag Orbit</span>
       </div>
     </div>
   </div>
 
-  <!-- EVOLUTION CHAMBER MODAL -->
+  <!-- 2-AXIS DNA EVOLUTION & 3D MORPHOLOGY CHAMBER -->
   <div id="evoOverlay" class="overlay hidden">
-    <div class="home-card glass-strong" style="max-width:760px;">
-      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+    <div class="card-modal glass-strong" style="max-width:780px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
         <div>
-          <span class="badge" style="background:rgba(56,189,248,0.18); color:#7dd3fc; border:1px solid rgba(56,189,248,0.4);">3D DNA MUTATION READY</span>
-          <h2 id="evoTitle" style="margin:6px 0 2px; font-size:22px; color:#ecfdf5;">Evolve to Stage 2</h2>
-          <p id="evoSubtitle" style="margin:0; font-size:13px; color:#9ecfc0;">Mutations shaped by your dominant diet essence.</p>
+          <span class="badge" style="background:rgba(168,85,247,0.2); color:#d8b4fe; border:1px solid rgba(192,132,252,0.45);">3D ANATOMY MORPH CHAMBER</span>
+          <h2 id="evoTitle" style="margin:5px 0 2px; font-size:21px; color:#fff;">Evolve Your Organism</h2>
+          <p id="evoSub" style="margin:0; font-size:12px; color:#9ecfc0;">Your Diet DNA strengthens matching pathways &amp; morphs your 3D anatomy in real time.</p>
         </div>
-        <div id="evoDominantBadge" class="badge" style="background:rgba(74,222,128,0.16); color:#86efac; border:1px solid rgba(74,222,128,0.4);">Dominant: Flora</div>
+        <button id="closeEvoBtn" class="btn btn-sm btn-primary">▶ Resume</button>
       </div>
-      <div id="evoChoices" class="evo-card-grid"></div>
+
+      <div>
+        <div style="font-size:11px; font-weight:800; color:#6ee7b7; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:7px;">1. Combat &amp; Feeding Anatomy (3D Head / Weapon)</div>
+        <div id="weaponGrid" class="evo-grid"></div>
+      </div>
+
+      <div>
+        <div style="font-size:11px; font-weight:800; color:#7dd3fc; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:7px;">2. Locomotion Anatomy (3D Propulsion)</div>
+        <div id="locoGrid" class="evo-grid"></div>
+      </div>
     </div>
   </div>
 
   <!-- PAUSE MODAL -->
   <div id="pauseOverlay" class="overlay hidden">
-    <div class="home-card glass-strong" style="max-width:360px; text-align:center;">
-      <h2 style="margin:0; font-size:24px; color:#ecfdf5;">Paused</h2>
-      <p style="margin:0; font-size:13px; color:#9ecfc0;">The 3D glass world holds its breath.</p>
-      <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+    <div class="card-modal glass-strong" style="max-width:350px; text-align:center;">
+      <h2 style="margin:0; font-size:24px; color:#fff;">Paused</h2>
+      <p style="margin:0; font-size:12px; color:#9ecfc0;">The glass ecosystem is suspended.</p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
         <button id="resumeBtn" class="btn btn-primary">▶ Resume</button>
+        <button id="openMorphFromPauseBtn" class="btn btn-purple">🧬 DNA Morph Chamber</button>
         <button id="restartBtn" class="btn">↻ Restart Terrarium</button>
         <button id="quitToHubBtn" class="btn btn-ghost">← Return to Hub</button>
       </div>
     </div>
   </div>
 
-  <!-- VICTORY / GAME OVER MODAL -->
+  <!-- VICTORY / DEFEAT RESULT MODAL -->
   <div id="resultOverlay" class="overlay hidden">
-    <div class="home-card glass-strong" style="max-width:520px; text-align:center;">
-      <div id="resultTag" class="badge" style="margin:0 auto; background:rgba(16,185,129,0.2); color:#6ee7b7; border:1px solid rgba(52,211,153,0.45);">TERRARIUM ESCAPED</div>
-      <h2 id="resultTitle" style="margin:4px 0 0; font-size:28px; color:#ecfdf5;">Free Beyond the Glass!</h2>
+    <div class="card-modal glass-strong" style="max-width:500px; text-align:center;">
+      <div id="resultTag" class="badge" style="margin:0 auto;">CONTAINMENT SHATTERED</div>
+      <h2 id="resultTitle" style="margin:4px 0 0; font-size:26px; color:#fff;">You Broke Free!</h2>
       <p id="resultSub" style="margin:0; font-size:13px; color:#a9d4c7;"></p>
-      <div id="resultLineage" style="font-size:12px; color:#86d9be; line-height:1.4;"></div>
       <div id="resultStatsGrid" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;"></div>
       <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:4px;">
         <button id="resultNextBtn" class="btn btn-primary">Next Terrarium →</button>
