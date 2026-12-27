@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "keen-office-stpdm",
+    "production": "keen-office-stpdm"
+  }
+}
